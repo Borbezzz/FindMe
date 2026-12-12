@@ -18,7 +18,7 @@ Attachments receive a browser/manual-flow explanation. Their URLs, IDs, filename
 - Atomically create an encrypted private inbox record per delivery. Deduplicate consumer work by chat/message ID. After consumption replace content with an authenticated tombstone until the original 24-hour acceptance window ends.
 - AES-256-GCM encrypt sessions, claims, immutable reply plans and dispatch receipts; authenticate path and expiry. Paths contain keyed hashes. No plaintext contact handles are persisted. Conditional writes and expiring claims prevent stale owners overwriting current work.
 - Use `message.idempotency_key`, not an HTTP header. A lost response retries the original payload/key. Expired camera replies are cancelled rather than replaced under the same key. A's methods remain idempotent with B's operation IDs.
-- STOP/DELETE change the session epoch before external work. DELETE stays blocked until A confirms revocation/erasure and B finishes its purge. Active inbox entries become content-free tombstones; matching expired entries are deleted and checked with uncached reads. Dispatch receipts contain only random release identifiers.
+- STOP and DELETE compare the signed command time with the current JOIN. DELETE can upgrade STOP for that session. The encrypted session records pending erasure before external work. Access stays blocked until the bridge confirms erasure and inbox and outbox cleanup finishes. The triggering delivery remains retryable through operation cleanup. A private drain can resume the same deletion after a restart.
 - State expires logically after 24 hours plus webhook skew. Blob TTL requests eventual cleanup: one day for inbox, two for state. This is not a physical deletion SLA or proof about backups. Cleanup failures remain retryable. Never log payloads, gallery links, contact handles, vectors or provider exceptions/SDK objects.
 - The pilot bounds each conversation to 256 retained operations. Safety commands bypass that limit. No event-to-event matching occurs.
 
@@ -26,16 +26,16 @@ Attachments receive a browser/manual-flow explanation. Their URLs, IDs, filename
 
 `api/linq.js` constructs `createPreviewRuntime()` only when `LINQ_CONSUMER_ENABLED=true`. It connects A's `lib/guest-bridge.js` and `lib/event-store.js`. Production consumption is refused even if a flag is copied. Intake-only mode remains available for isolated synthetic webhook tests.
 
-A's event handler should pass these exports into its optional callbacks:
+`api/event.js` passes the preview callbacks to the event service:
 
 ```js
 import {notifyApproved, revoke} from '../lib/linq/preview.js'
 const request = events(store, hostCode, Date.now, {notifyApproved, revoke})
 ```
 
-`notifyApproved({eventId,grantId,approvalId,late})` persists a dispatch receipt before attempting delivery. `revoke({eventId,grantId})` queues cancellation/erasure. They return `queued` if processing fails after persistence. Failure of the initial receipt write throws: A must retain the approval ID/pending marker and retry that callback. This source-transaction gap was reported on issue 1; A owns `api/event.js` and the event transaction.
+`notifyApproved({eventId,grantId,approvalId,late})` persists a dispatch receipt before attempting delivery. `revoke({eventId,grantId})` queues cancellation and erasure. They return `queued` if processing fails after persistence. The event service saves the pending notification with the verified release and clears it conditionally after durable handoff or expiry. Retrying the same selection preserves the original release and its first or late classification. Only newly approved asset IDs trigger alerts. A verified host can explicitly renew an unchanged link with `renew: true` without a new-photo notification.
 
-`runtime.drain({cursor,limit})` retries persisted dispatch records, processing revocations first in each page. It returns counts and an optional pagination cursor. `node worker/drain.mjs` runs one full pass on a trusted preview runner and exits nonzero if work failed. A must schedule/reinvoke it for outage recovery. No public notification or plaintext-vector endpoint is introduced.
+`runtime.drain({cursor,limit})` resumes pending deletions, retries persisted dispatches with revocations first on each page, then scans event metadata for outstanding approvals. Pass its opaque cursor to the next call until exhausted. Run `node worker/drain.mjs` on a trusted preview runner for a full pass. It reports counts and exits nonzero on failure. Schedule or repeat it privately for outage recovery.
 
 ## Preview configuration
 

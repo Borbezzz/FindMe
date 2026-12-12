@@ -4,8 +4,9 @@ import {randomBytes, randomUUID} from 'node:crypto'
 import {createConsumer, command} from '../lib/linq/consumer.js'
 import {linqClient} from '../lib/linq/client.js'
 import {digest, encryptedStore, update} from '../lib/linq/store.js'
-import {createLinqRuntime} from '../lib/linq/runtime.js'
-import {enqueueMessage, openMessage, purgeInbox, readMessage, scrubMessage} from '../lib/linq/inbox.js'
+import {createLinqRuntime, drainAll} from '../lib/linq/runtime.js'
+import {createEventStore} from '../lib/event-store.js'
+import {enqueueMessage, inboxPath, openMessage, purgeInbox, readMessage, scrubMessage} from '../lib/linq/inbox.js'
 import {guestBridge} from '../lib/guest-bridge.js'
 import {events} from '../lib/events.js'
 import {createPreviewRuntime} from '../lib/linq/preview.js'
@@ -24,9 +25,11 @@ function memoryBlob() {
       if ((old && !options.allowOverwrite) || (options.ifMatch && old?.tag !== options.ifMatch)) throw new Error('conflict')
       records.set(path, {body, tag: String(++revision)})
     },
-    async del(path) { records.delete(path) },
-    async list({prefix}) {
-      return {hasMore: false, blobs: [...records.keys()].filter(k => k.startsWith(prefix)).map(pathname => ({pathname}))}
+    async del(paths) { for (const path of [paths].flat()) records.delete(path) },
+    async list({prefix = '', cursor, limit = 1000}) {
+      const keys = [...records.keys()].filter(k => k.startsWith(prefix) && (!cursor || k > cursor)).sort()
+      const blobs = keys.slice(0, limit).map(pathname => ({pathname}))
+      return {hasMore: keys.length > limit, blobs, cursor: blobs.at(-1)?.pathname}
     }}
 }
 
@@ -310,57 +313,326 @@ test('preview composition refuses production, missing consented configuration an
     assert.throws(() => createPreviewRuntime(env), /preview_disabled/)
 })
 
-test('real A bridge round trip: JOIN URL, manual request, approval, late opt-in, STOP, rejoin and DELETE', async () => {
+async function integration() {
   const f = setup()
-  const eventStore = {
-    async read(path) {
-      const r = await f.storage.get(path)
-      return r ? {data: Buffer.from(await new Response(r.stream).arrayBuffer()), tag: r.blob.etag} : null
-    },
-    async write(path, data, tag) {await f.storage.put(path, data, {access: 'private', allowOverwrite: !!tag, ifMatch: tag})},
-    async remove(paths) {for (const path of paths) await f.storage.del(path)}
+  const eventStore = createEventStore(f.storage)
+  const signingKey = randomBytes(32)
+  let runtime
+  const restart = () => {
+    const bridge = guestBridge({store: eventStore, origin: 'https://example.invalid', signingKey, now: f.now})
+    runtime = createLinqRuntime({bridge, now: f.now, storage: f.storage, fetchImpl: f.fetchImpl,
+      env: {LINQ_INBOX_KEY: f.key.toString('base64'), LINQ_API_V3_API_KEY: 'synthetic-key', FINDME_PRIVATE_ORIGIN: 'https://example.invalid'}})
   }
-  const bridge = guestBridge({store: eventStore, origin: 'https://example.invalid', signingKey: randomBytes(32), now: f.now})
-  const runtime = createLinqRuntime({bridge, now: f.now, storage: f.storage, fetchImpl: f.fetchImpl,
-    env: {LINQ_INBOX_KEY: f.key.toString('base64'), LINQ_API_V3_API_KEY: 'synthetic-key', FINDME_PRIVATE_ORIGIN: 'https://example.invalid'}})
-  const service = events(eventStore, 'synthetic-host-code', f.now,
-    {notifyApproved: runtime.notifyApproved, revoke: runtime.revoke})
+  restart()
+  const service = events(eventStore, 'synthetic-host-code', f.now, {
+    notifyApproved: ids => runtime.notifyApproved(ids), revoke: ids => runtime.revoke(ids)
+  })
   const host = await service({action: 'create', code: 'synthetic-host-code', name: 'Synthetic event'})
   const invite = await service({...host, action: 'invite'})
-  const send = async text => {
-    f.tick()
-    const m = {...f.message(text), sender: f.sender}
+  const queue = async (text, createdAt = f.now()) => {
+    const m = {...f.message(text, {createdAt}), sender: f.sender}
     await enqueueMessage(m, f.key, f.now(), f.storage)
-    return runtime.consume(m.deliveryId)
+    return m.deliveryId
   }
+  const consume = id => runtime.consume(id)
+  const send = async text => { f.tick(); return consume(await queue(text)) }
   const inviteUrl = `https://example.invalid/event.html#event=${invite.event}&secret=${invite.secret}`
+  const view = () => service({...host, action: 'view'})
+  const info = async () => JSON.parse((await eventStore.read(host.event + '/info')).data.toString())
+  const session = async () => (await f.store.read('session/' + digest(f.key, 'scope', f.chatId + '\0' + f.senderHash))).value
+  const upload = async () => {
+    const jpeg = Buffer.concat([Buffer.from([255,216,255]),randomBytes(20),Buffer.from([255,217])]).toString('base64')
+    await service({...host, action: 'upload', consent: true, jpeg})
+    const {photos, requests} = await view()
+    return {...host, action: 'approve', id: requests[0].id, photos, verified: true}
+  }
+  const galleries = () => [...f.sent.values()].filter(text => text.includes('private gallery:'))
+  const join = 'JOIN ' + inviteUrl
+  const manual = async () => {
+    assert.equal(await send(join), 'sent')
+    assert.equal(await send('MANUAL'), 'sent')
+  }
+  const failWrite = prefix => {
+    const put = f.storage.put
+    f.storage.put = async (path, ...args) => {
+      if (!path.startsWith(prefix)) return put(path, ...args)
+      f.storage.put = put
+      throw new Error('simulated write failure')
+    }
+  }
+  const drain = async limit => assert.equal((await drainAll(runtime, limit)).failed, 0)
+  return {...f, service, host, invite, inviteUrl, join, manual, view, info, session, queue, consume,
+    send, upload, galleries, restart, failWrite, drain}
+}
+
+test('real A bridge round trip: JOIN URL, manual request, approval, late opt-in, STOP, rejoin and DELETE', async () => {
+  const f = await integration()
+  const {service, host, invite, inviteUrl, send} = f
   assert.equal(await send(`JOIN ${inviteUrl}`), 'sent')
   const camera = new URL([...f.sent.values()][0].match(/https:\/\/\S+/)[0])
   const cameraAccess = Object.fromEntries(new URLSearchParams(camera.hash.slice(1)))
   assert.equal((await service({...cameraAccess, action: 'view'})).role, 'invite')
   assert.equal(await send('MANUAL'), 'sent')
-  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(20), Buffer.from([0xff, 0xd9])]).toString('base64')
-  await service({...host, action: 'upload', consent: true, jpeg})
-  let view = await service({...host, action: 'view'})
-  const approval = {...host, action: 'approve', id: view.requests[0].id, photos: view.photos, verified: true}
+  const approval = await f.upload()
   await service(approval)
   assert.equal(f.sent.size, 3)
   const gallery = new URL([...f.sent.values()][2].match(/https:\/\/\S+/)[0])
   const galleryAccess = Object.fromEntries(new URLSearchParams(gallery.hash.slice(1)))
   assert.equal((await service({...galleryAccess, action: 'view'})).photos.length, 1)
   await service(approval)
-  assert.equal(f.sent.size, 3, 'late approval is suppressed until opted in')
+  assert.equal(f.galleries().length, 1)
   await send('ALERTS ON')
   await service(approval)
-  assert.equal(f.sent.size, 5)
+  assert.equal(f.galleries().length, 1, 'an unchanged selection is not a late upload')
+  assert.equal((await service({...galleryAccess, action: 'view'})).photos.length, 1)
+  const late = await f.upload()
+  await service(late)
+  assert.equal(f.galleries().length, 2)
+  const latest = new URL(f.galleries()[1].match(/https:\/\/\S+/)[0])
+  const access = Object.fromEntries(new URLSearchParams(latest.hash.slice(1)))
+  await service({...late, photos: [...late.photos].reverse()})
+  await service(late)
+  await f.drain()
+  assert.equal(f.galleries().length, 2)
+  assert.deepEqual((await service({...access, action: 'view'})).photos, late.photos)
+  await send('ALERTS OFF')
+  await service(await f.upload())
+  assert.equal(f.galleries().length, 2)
+  await send('ALERTS ON')
   await send('STOP')
+  await service(await f.upload())
+  assert.equal(f.galleries().length, 2)
   await assert.rejects(service({...galleryAccess, action: 'view'}))
   assert.equal(await send('ALERTS ON'), 'cancelled', 'STOP requires a new host invite session')
   assert.equal(await send(`JOIN ${invite.event}.${invite.secret}`), 'sent')
   await send('MANUAL')
-  view = await service({...host, action: 'view'})
+  const view = await service({...host, action: 'view'})
   assert.equal(view.requests.length, 1)
   assert.equal(await send('DELETE'), 'deleted')
   assert.equal((await service({...host, action: 'view'})).requests.length, 0)
-  assert.equal((await runtime.drain()).failed, 0)
+  await f.drain()
+})
+
+test('delayed STOP cannot swallow DELETE, even with the same command timestamp', async () => {
+  for (const offset of [1000, 0]) {
+    const f = await integration()
+    await f.manual()
+    const grant = (await f.session()).grant
+    const t = f.now() + 1
+    f.tick(2001)
+    const stop = await f.queue('STOP', t)
+    const deletion = await f.queue('DELETE', t + offset)
+    assert.equal(await f.consume(stop), 'stopped')
+    assert.equal((await f.view()).requests.length, 1)
+    f.tick(100)
+    assert.equal(await f.consume(deletion), 'deleted')
+    assert.deepEqual((await f.view()).requests, [])
+    assert.ok(!(await f.info()).grants.some(g => g.id === grant.grantId))
+    assert.equal(await f.consume(stop), 'duplicate')
+    assert.equal(await f.consume(deletion), 'duplicate')
+  }
+})
+
+test('delayed controls from before a fresh JOIN leave the new session untouched', async () => {
+  const f = await integration()
+  await f.manual()
+  await f.send('STOP')
+  f.tick()
+  const old = f.now()
+  await f.manual()
+  const session = await f.session()
+  const {requests} = await f.view()
+  for (const text of ['STOP', 'DELETE']) {
+    assert.equal(await f.consume(await f.queue(text, old)), 'cancelled')
+    assert.deepEqual(await f.session(), session)
+    assert.deepEqual((await f.view()).requests, requests)
+  }
+  await f.service(await f.upload())
+  assert.equal(f.galleries().length, 1)
+})
+
+test('interrupted DELETE resumes after purge via delivery retry or drain across restarts', async () => {
+  for (const viaDrain of [false, true]) {
+    const f = await integration()
+    await f.manual()
+    f.flags.failPost = true
+    await f.service(await f.upload())
+    f.flags.failPost = false
+    const queued = await f.queue('private command')
+    const foreign = {...f.message('unrelated'), sender: 'other@example.invalid'}
+    await enqueueMessage(foreign, f.key, f.now(), f.storage)
+    f.tick()
+    const id = await f.queue('DELETE')
+    const content = async id => openMessage((await readMessage(id, f.storage)).record, f.key, f.now())
+    f.failWrite('linq/state/operation/')
+    await assert.rejects(f.consume(id), /state_unavailable/)
+    assert.equal((await content(queued)).consumed, true)
+    assert.equal((await f.session()).deleting, true)
+    assert.equal((await f.session()).blocked, true)
+    assert.equal(await f.send(f.join), 'cancelled')
+    f.restart()
+    if (viaDrain) await f.drain(1)
+    else assert.equal(await f.consume(id), 'deleted')
+    assert.equal(await f.consume(id), 'duplicate')
+    assert.equal((await f.session()).deleting, false)
+    assert.equal((await f.session()).blocked, true)
+    assert.deepEqual((await f.view()).requests, [])
+    assert.deepEqual((await f.info()).grants, [])
+    assert.deepEqual((await content(foreign.deliveryId)).parts, foreign.parts)
+    await f.drain()
+    assert.equal(f.galleries().length, 0)
+    for (const path of f.storage.records.keys()) {
+      if (!path.startsWith('linq/state/')) continue
+      const value = (await f.store.read(path.slice('linq/state/'.length, -5))).value
+      assert.ok(!JSON.stringify(value).includes(f.chatId))
+      assert.ok(!JSON.stringify(value).includes('https://'))
+    }
+    assert.equal(await f.send(f.join), 'sent')
+    assert.equal((await f.session()).alerts, false)
+  }
+})
+
+test('first gallery survives failure before dispatch persistence and retries the original approval', async () => {
+  for (const viaDrain of [true, false]) {
+    const f = await integration()
+    await f.manual()
+    await f.send('ALERTS OFF')
+    const approval = await f.upload()
+    f.failWrite('linq/state/dispatch/')
+    await f.service(approval)
+    const original = (await f.info()).requests[0].release
+    assert.equal(original.notificationPending, true)
+    assert.equal(original.late, false)
+    assert.equal(f.galleries().length, 0)
+    f.restart()
+    if (viaDrain) await f.drain(1)
+    else await f.service(approval)
+    assert.equal(f.galleries().length, 1)
+    const release = (await f.info()).requests[0].release
+    assert.equal(release.id, original.id)
+    assert.equal(release.secret, original.secret)
+    assert.ok(!release.notificationPending)
+    assert.equal((await f.session()).firstApproval, original.id)
+    await f.service(approval)
+    await f.drain()
+    assert.equal(f.galleries().length, 1)
+  }
+})
+
+test('lost gallery response retries one original message key after durable handoff', async () => {
+  const f = await integration()
+  await f.manual()
+  f.flags.lostResponse = true
+  const count = f.calls.posts
+  await f.service(await f.upload())
+  assert.ok(!(await f.info()).requests[0].release.notificationPending)
+  assert.equal(f.galleries().length, 1)
+  f.restart()
+  await f.drain()
+  await f.drain()
+  assert.equal(f.calls.posts, count + 2)
+  assert.equal(f.galleries().length, 1)
+})
+
+test('pending gallery recovery rechecks STOP, revocation, removal, expiry and supersession', async () => {
+  for (const action of ['STOP', 'revoke', 'remove', 'expire', 'replace']) {
+    const f = await integration()
+    await f.manual()
+    const approval = await f.upload()
+    f.failWrite('linq/state/dispatch/')
+    await f.service(approval)
+    if (action === 'STOP') await f.send('STOP')
+    else if (action === 'expire') f.tick(3600001)
+    else if (action === 'replace') await f.service(await f.upload())
+    else await f.service({...f.host, action, photos: approval.photos})
+    f.restart()
+    await f.drain()
+    assert.equal(f.galleries().length, 0, action)
+  }
+})
+
+test('DELETE blocks JOIN until the final delivery scrub succeeds', async () => {
+  const f = await integration()
+  await f.manual()
+  const id = await f.queue('DELETE')
+  f.failWrite(inboxPath(id))
+  await assert.rejects(f.consume(id), /simulated write failure/)
+  assert.equal((await f.session()).deleting, true)
+  assert.equal(await f.send(f.join), 'cancelled')
+  f.restart()
+  await f.drain()
+  assert.equal(await f.consume(id), 'duplicate')
+  assert.equal(await f.send(f.join), 'sent')
+})
+
+test('a failed event acknowledgement reuses the durable receipt without sending twice', async () => {
+  const f = await integration()
+  await f.manual()
+  const approval = await f.upload()
+  f.flags.beforeLookup = () => f.failWrite(f.host.event + '/info')
+  await f.service(approval)
+  assert.equal((await f.info()).requests[0].release.notificationPending, true)
+  assert.equal(f.galleries().length, 1)
+  f.restart()
+  await f.drain(1)
+  assert.ok(!(await f.info()).requests[0].release.notificationPending)
+  assert.equal(f.galleries().length, 1)
+})
+
+test('renewal and removal-only approvals rotate links without late alerts', async () => {
+  const f = await integration()
+  await f.manual()
+  await f.send('ALERTS ON')
+  const first = await f.upload()
+  const both = await f.upload()
+  await f.service(both)
+  const release = async () => (await f.info()).requests[0].release
+  const initial = await release()
+  f.tick()
+  await f.service({...both, renew: true})
+  const renewed = await release()
+  assert.notEqual(renewed.id, initial.id)
+  assert.notEqual(renewed.secret, initial.secret)
+  await f.service(first)
+  assert.notEqual((await release()).id, renewed.id)
+  await f.drain()
+  assert.equal(f.galleries().length, 1)
+})
+
+test('a delayed acknowledgement cannot clear a newer pending release', async () => {
+  const f = await integration()
+  await f.manual()
+  await f.send('ALERTS ON')
+  const first = await f.upload()
+  f.flags.beforeLookup = async () => {
+    const replacement = await f.upload()
+    f.failWrite('linq/state/dispatch/')
+    await f.service(replacement)
+  }
+  await f.service(first)
+  const {release} = (await f.info()).requests[0]
+  assert.equal(release.notificationPending, true)
+  assert.equal(release.late, true)
+  assert.equal(f.galleries().length, 0)
+  f.restart()
+  await f.drain(1)
+  assert.equal(f.galleries().length, 1)
+  assert.match(f.galleries()[0], /approved 2 photos/)
+  assert.ok(!(await f.info()).requests[0].release.notificationPending)
+})
+
+test('ALERTS OFF cancels a pending late gallery before recovery', async () => {
+  const f = await integration()
+  await f.manual()
+  await f.service(await f.upload())
+  await f.send('ALERTS ON')
+  f.failWrite('linq/state/dispatch/')
+  await f.service(await f.upload())
+  assert.equal((await f.info()).requests[0].release.late, true)
+  await f.send('ALERTS OFF')
+  f.restart()
+  await f.drain(1)
+  await f.send('ALERTS ON')
+  await f.drain()
+  assert.equal(f.galleries().length, 1)
 })
