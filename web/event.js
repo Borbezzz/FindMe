@@ -109,7 +109,7 @@ function update(){
   el('share').disabled=!selected.size
   el('remove').disabled=!selected.size
   const label=renewing()?'Renew gallery for '+request.label:request?'Approve for '+request.label:'Share selection'
-  el('share').textContent=label+' ('+selected.size+') ↗'
+  el('share').textContent=label+' ('+selected.size+')'
   for(const [id,{tile}] of images)tile.setAttribute('aria-pressed',String(selected.has(id)))
 }
 async function view(snapshot){

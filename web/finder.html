@@ -10,7 +10,7 @@
 </head>
 <body>
 <header><a class="brand" href="/"><img alt="" src="/mark.svg">FindMe</a>
-<div class="tools"><button id="privacy" aria-label="Privacy on this device"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>On this device</button><a href="/event.html">Host <span>an </span>event<span> ↗</span></a><button id="reset">Start over<span> ↺</span></button></div></header>
+<div class="tools"><button id="privacy" aria-label="Privacy on this device"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>On this device</button><a class="upRight" href="/event.html">Host <span>an </span>event</a><button id="reset">Start over<span> ↺</span></button></div></header>
 <main>
 <section class="intro">
 <div class="label"><i></i> Photo finder</div>
@@ -20,13 +20,13 @@
 <label class="pick"><input type="file" id="album" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime">
 <span class="icon"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="16" height="15" rx="3"/><circle cx="10" cy="9" r="1.2"/><path d="m6 16 4-4 3 3 4-5 4 5M2 8v10q0 4 4 4h11"/></svg></span>
 <span><b id="albumTitle">Add photos or short videos</b><small id="albumDetail">Up to 500 files · 40 MB each · 60s per video</small></span><strong>+</strong></label>
-<label class="folder"><input type="file" id="folder" multiple webkitdirectory>Choose a whole folder ↗</label>
+<label class="folder upRight"><input type="file" id="folder" multiple webkitdirectory>Choose a whole folder</label>
 <label class="pick"><input id="selfie" type="file" accept="image/jpeg,image/png,image/webp">
 <span class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0M2 7V3h5M17 3h5v4M2 16v5h3M22 16v5h-3"/></svg><img id="avatar" alt="" hidden></span>
 <span><b id="selfieTitle">Add your selfie</b><small>One clear, front-facing photo</small></span><strong>+</strong></label>
 </div>
 <label class="consent"><input id="consent" type="checkbox">Everyone pictured agrees to face matching on this device.</label>
-<button id="search" class="cta">Find my photos <span>↗</span></button>
+<button id="search" class="cta upRight">Find my photos</button>
 <div id="working" hidden><progress max="1" value="0"></progress><button id="stop">Stop scan</button></div>
 <p id="status" role="status" aria-live="polite"></p>
 </section>

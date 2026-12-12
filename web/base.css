@@ -38,6 +38,13 @@ h2{font-size:clamp(32px,3vw,46px);line-height:1.03}
 .cta{background:var(--paper);color:var(--ink);border-radius:100px;gap:24px;padding:17px 26px;
   transition:background .2s;font-weight:550;min-height:54px;justify-content:space-between}
 .cta:hover:not(:disabled){background:var(--glow)}
+.upRight::after{
+  content:"";display:inline-block;flex:none;width:1em;height:1em;background:currentColor;
+  -webkit-mask:url(/arrow-up-right.svg) center/contain no-repeat;
+  mask:url(/arrow-up-right.svg) center/contain no-repeat;
+}
+.cta.upRight::after{width:21px;height:21px;align-self:center}
+.upRight:not(.cta)::after{margin-inline-start:.25em;vertical-align:-.14em}
 dialog{
   width:min(465px,92vw);padding:38px 36px 34px;border:1px solid var(--line);border-radius:22px;
   background:var(--sheet);color:var(--paper);backdrop-filter:blur(36px) saturate(1.4);

@@ -136,7 +136,7 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 }
 @media(max-width:420px){
   .tools{font-size:13px;gap:12px}
-  .tools>a span{display:none}
+  .tools>a span,.tools>a.upRight::after{display:none}
 }
 @media(max-width:355px){
   .tools{gap:9px;font-size:12px}
@@ -197,7 +197,7 @@ html:has(.event){scrollbar-gutter:stable}
 #capture.solo{border:0;padding:0}
 #capture.solo summary{display:none}
 #byText .textActions{width:100%;gap:16px}
-#byText #sms{display:flex}
+#byText #sms{display:flex;gap:10px}
 #byText #retention{font-size:14px;color:var(--soft)}
 #retention summary{cursor:pointer}
 #retention p{font-size:14px;margin:8px 0 0}
