@@ -1,8 +1,8 @@
 # FindMe | Product requirements
 
-**One selfie finds your photos from one event.** Guests receive a private reply when new photos arrive. Organisers and other guests can contribute.
+**One selfie finds your photos from one event.** The organiser uploads the album and approves each guest’s selection.
 
-**Decision** — Choose Linq for the main challenge. Use Shelled AI during development and Luxor for real processing jobs. These are targets. Only claim integrations after the proof below exists.
+The pilot uses Linq for messaging and Luxor for grouping similar shots. We used Shelled Cloud during development. See the [demo and current limits](README.md) for what you can try.
 
 **Starting point** — [First release](https://github.com/Borbezzz/FindMe/commit/cb30b2ff04cae9dc33ebaa3db8b1d26ac2ed2707) works in one browser. It has a consent check, album selection, local face matching, preview and download. It has no shared storage or messaging. Keep the finder available without login or sponsor credentials.
 
@@ -10,25 +10,24 @@
 
 [Private search plan, model decision and worker contract](docs/private-search.md)
 
-- [On-device finder](https://findme-shipmas.vercel.app/) supports folder selection, progressive results, short video timestamps and early stopping. No local photo upload is required.
-- [Host page](https://findme-shipmas.vercel.app/event.html) uses a host code. It supports upload links, QR invitations, optional selfie requests, manual review, approval, ZIP downloads, withdrawal and revocation.
-- Messaging and sandbox work remain with B. Selfies stay on the guest device. No sponsor receives measurements in the current pilot.
+- [On-device finder](https://findme-shipmas.vercel.app/finder.html) supports folder selection, progressive results, short video timestamps and early stopping. No local photo upload is required.
+- The [host page](https://findme-shipmas.vercel.app/event.html) requires a host code. Only the organiser can upload photos. Guests use an invitation and a selfie to request a private gallery.
+- Linq replies to the registered test phone in sandbox mode. The host browser handles matching. Luxor receives image comparison scores only.
 
 ## Who needs this
 
 | Person | Job | Success |
 |---|---|---|
-| Event organiser | Collect media without publishing an open album | Creates one event, controls contributions, approves access and can erase it |
-| Guest with a camera | Get useful photos to people they may not know | Uploads once with permission, sees progress and can flag mistakes |
-| Guest in a photo | Find their own appearances, including late uploads | Uses a selfie locally after joining and gets a private set of likely matches |
-| Guest declining recognition | Get pictures without providing a face sample | Can ask the host for manual sharing |
+| Event organiser | Collect media without publishing an open album | Creates one event, uploads photos, approves access and can erase it |
+| Guest in a photo | Find their own appearances, including late uploads | Uses a selfie locally and receives photos the host approves |
+| Guest declining recognition | Ask for pictures without a face sample | Can contact the organiser outside the selfie request form |
 
 Start with a small, closed event of consenting adults. Keep the public finder empty until a guest selects photos. Keep editing, reels, face search across events, naming strangers, public album browsing and commerce outside scope.
 
 ## Release sequence
 
 1. **Local proof** — Choose an approved album and selfie. Confirm only expected photos appear. Clear everything with Start over.
-2. **Host and contributors** — A creates a closed event, private storage and separate upload invitations. An invite can contribute without seeing other uploads. The host reviews the album and selects photos to share. A time-limited gallery opens on another device.
+2. **Host album**. The host uploads photos to private storage and shares an invitation. Each gallery contains only the selected photos and expires within an hour.
 3. **One Text Away** — B receives JOIN through Linq and replies with a private browser invite. A verifies the invitation. Matching runs in the host browser. A future Luxor option needs separate consent. The host approves the delivery. The guest receives only their approved matches.
 4. **Late photos** — Process new uploads once. Send only new approved matches to subscribed guests. A guest can stop updates or delete their search.
 5. **Video retrieval** — After photos work, sample short videos, merge adjacent matching frames, then return a timestamped link to the original. Never produce an edited movie.
@@ -48,8 +47,8 @@ A owns `web/`, `api/event.js`, `lib/events.js`, deployment and the shared interf
 
 ## Intended guest experience
 
-1. The host distributes a private guest invite. A separate contributor link accepts uploads only. A public event name grants no access.
-2. The guest opens a prepared message to the event number. They send JOIN and a short-lived invitation. Confirm event name, privacy terms and an option for manual help.
+1. The host distributes a private guest invite. An invitation grants no access to the full album or uploads.
+2. The guest can send the prepared JOIN message or open the invitation directly. The browser asks for a selfie and consent.
 3. Ask for consent before processing a selfie locally. Accept one face. Reject zero, several, blurred or unreadable faces with a plain retry instruction.
 4. Verify entitlement separately from facial similarity. For the pilot, the host verifies the guest in person and checks selections. An uploaded picture alone cannot verify a guest.
 5. Reply with a match count and an expiring private gallery. If delivery supports text only, offer the private browser link. Send no media to group chats.
@@ -77,7 +76,7 @@ Use stable delivery IDs to deduplicate retries. Validate provider signatures aga
 
 - Keep the local demo in memory. Download its models from the same origin. No selfie, photo or face vector should leave the device.
 - Separate the hosted pilot from local mode. Label uploads before transfer. Use private Vercel Blob and server-side access checks. Disable hosted actions if storage is missing.
-- Give host, contributor and gallery links separate random secrets. Keep secrets in URL fragments and send them in request bodies. A forwarded gallery link grants access. Warn the host before sharing.
+- Give host, guest and gallery links separate random secrets. Keep secrets in URL fragments and send them in request bodies. A forwarded gallery link grants access. Warn the host before sharing.
 - Start with JPEG, PNG and WebP. Limit the local finder to 500 photos at 40 MB each. Process large folders sequentially and allow early stopping. For web contributions, resize and remove metadata before upload. Reject files over 3 MB after conversion.
 - Keep the pilot small. Aim for 30 photos per event, one hour per gallery and 24 hours per event. Check expiry on every read. Schedule deletion separately and verify cleanup.
 - Record only random job references, timing, counts and coarse error codes. Exclude message bodies, faces, private links, phone numbers and media from logs and analytics.
@@ -91,7 +90,7 @@ Use stable delivery IDs to deduplicate retries. Validate provider signatures aga
 | Public finder on phone and desktop | No login or preloaded photos. Choose an album, open a result and save it |
 | Personal photo mode | No processing without consent. No requests carrying image bytes. Reset clears selections |
 | Bad input or offline model load | Actionable error, no stale matches, controls recover |
-| Contributor and guest permissions | Contributors cannot list the album. A gallery cannot read an unselected photo or another event |
+| Host and guest permissions | Guests cannot upload or list the album. A gallery cannot read an unselected photo or another event |
 | Host removes event | Every old link fails, even if a client retries |
 | Linq duplicate or invalid callback | One response for a replay. No processing for invalid signatures |
 | Luxor timeout | Clear retry path. No invented matches or duplicate messages |

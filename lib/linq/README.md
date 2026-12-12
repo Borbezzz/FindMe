@@ -1,23 +1,23 @@
 # Linq private messaging
 
-Messaging implementation for [issue 1](https://github.com/Borbezzz/FindMe/issues/1#issuecomment-7651700811). Continues `174f8ee`, uses A's `guestBridge` and shared descriptor scorer, and requires an explicit mode and a trusted origin. Local tests do not establish Linq delivery, UK texting or real Luxor execution.
+The [Linq endpoint](../../api/linq.js) connects one private chat to a guest request through the [event service](../guest-bridge.js). The deployed sandbox accepts only the registered test phone.
 
 ## Guest flow
 
-Send `JOIN <guest URL>` or `JOIN <event.secret>` using the host-issued invite. The verified sender and private chat are bound to one active event. The reply contains a retry-stable, one-request browser link lasting at most ten minutes. The browser handles adult opt-in, local capture, encrypted measurements and manual review. Messaging neither collects selfies nor establishes identity.
+Send `JOIN <guest URL>` or `JOIN <event.secret>` using the host invitation. FindMe links the verified sender and private chat to one active event. The reply contains a browser link for one request. Retries reuse that link. It expires within ten minutes.
 
-A guest request requires a selfie search and consent through the private browser link. The host independently verifies the guest and approves a release. B retrieves that release from A, checks the event/grant/approval binding, and sends only the approved private URL. Caller-provided URLs and approval booleans are never used.
+The guest chooses a selfie and consents in the browser. The organiser verifies the guest and approves the photos. Before sending a gallery link, FindMe checks the event, grant and approval together. Only the event service can supply the link.
 
-`ALERTS ON` opts into later approved releases for this event; alerts default off. `ALERTS OFF` disables late alerts. `STOP` (also UNSUBSCRIBE, CANCEL, END or QUIT) stops replies/alerts, closes linked access and removes the search through A's cancellation fence. A new JOIN is required afterward. `DELETE` additionally removes the request/grant and scrubs B's inbox/outbox. STOP/DELETE take precedence over attachments and other text parts. No reply is attempted after STOP; the provider may independently acknowledge it.
+`ALERTS ON` opts into later approved releases for this event. Alerts default to off. `ALERTS OFF` disables them. `STOP` (also UNSUBSCRIBE, CANCEL, END or QUIT) stops replies, closes linked access and removes the search. A new JOIN is required afterwards. `DELETE` also removes the request and grant and clears associated inbox and outbox records. STOP and DELETE take precedence over attachments and other text. FindMe sends no reply after STOP. The provider may acknowledge it independently.
 
-Attachments receive instructions for the private selfie link. Their URLs, IDs, filenames and sizes are discarded at parsing; no media is fetched. Group and outbound messages are ignored. Before every send B rereads Linq's chat, requires the same single external recipient, and rechecks cancellation and host approval. A send already accepted by Linq cannot be recalled by a later STOP. DELETE cannot remove saved device copies or provider-side messages.
+For attachments, FindMe replies with instructions for the private selfie link. The parser discards attachment details without fetching media. FindMe ignores groups and outbound messages. Before each send it checks the chat still has the same single recipient. It also rechecks cancellation and host approval. STOP cannot recall a message Linq has already accepted. DELETE cannot remove saved copies or provider messages.
 
 ## Durability and privacy
 
 - Verify Standard Webhooks HMAC over original bytes, version `2026-02-03`, signed delivery ID and a five-minute timestamp window. Limit bodies to 256 KiB. Return coarse errors only.
 - Atomically create an encrypted private inbox record per delivery. Deduplicate consumer work by chat/message ID. After consumption replace content with an authenticated tombstone until the original 24-hour acceptance window ends.
 - AES-256-GCM encrypt sessions, claims, immutable reply plans and dispatch receipts; authenticate path and expiry. Paths contain keyed hashes. No plaintext contact handles are persisted. Conditional writes and expiring claims prevent stale owners overwriting current work.
-- Use `message.idempotency_key`, not an HTTP header. A lost response retries the original payload/key. Expired camera replies are cancelled rather than replaced under the same key. A's methods remain idempotent with B's operation IDs.
+- Set `message.idempotency_key` in the request body. After a lost response, retry with the original payload and key. Cancel expired camera replies. The event service uses the same operation ID across retries.
 - STOP and DELETE compare the signed command time with the current JOIN. DELETE can upgrade STOP for that session. The encrypted session records pending erasure before external work. Access stays blocked until the bridge confirms erasure and inbox and outbox cleanup finishes. The triggering delivery remains retryable through operation cleanup. A private drain can resume the same deletion after a restart.
 - Inbox cleanup uses the original deletion or revocation time, so a newer queued JOIN survives a retry. Alert preferences are ordered by command time within each grant. OFF wins a tie. A new opt-in applies only to new approvals.
 - Event changes save outstanding file IDs and revocations before cleanup starts. A deleted event keeps only those identifiers and revocation times until cleanup succeeds. Access ends immediately. The API returns `cleanupPending: true` if an immediate attempt fails.
@@ -26,7 +26,7 @@ Attachments receive instructions for the private selfie link. Their URLs, IDs, f
 
 ## Server wiring
 
-`api/linq.js` constructs `createDeploymentRuntime()` only when `LINQ_CONSUMER_ENABLED=true`. It connects A's `lib/guest-bridge.js` and `lib/event-store.js`. Production also requires the canonical FindMe origin. Sandbox mode allows only the configured test sender. Intake-only mode remains available for isolated synthetic webhook tests.
+`api/linq.js` constructs `createDeploymentRuntime()` only when `LINQ_CONSUMER_ENABLED=true`. It connects `lib/guest-bridge.js` and `lib/event-store.js`. Production also requires the canonical FindMe origin. Sandbox mode allows only the configured test sender. Intake-only mode remains available for isolated synthetic webhook tests.
 
 `api/event.js` passes the deployment callbacks to the event service:
 
@@ -67,7 +67,7 @@ Subscribe to `message.received` at `https://<host>/api/linq?version=2026-02-03`.
 
 ## Verification and remaining evidence
 
-Run `npm test` and `npm run build`. Tests cover the actual signed handler, crypto, conditional writes, concurrent callbacks, lost responses, same-face scoring, group/recipient changes, cancellation races, deletion retries and expiry. The A/B integration test creates a synthetic event, joins through the real bridge, submits a synthetic encrypted search, approves a gallery, opts into a late release, stops, rejoins and deletes. Blob/Linq are fake adapters; no real photos or phones are used.
+Run `npm test` and `npm run build`. Tests cover the actual signed handler, crypto, conditional writes, concurrent callbacks, lost responses, same-face scoring, group/recipient changes, cancellation races, deletion retries and expiry. The integration test creates a synthetic event, joins through the real bridge, submits a synthetic encrypted search, approves a gallery, opts into a late release, stops, rejoins and deletes. The test uses simulated storage and messaging. It needs no photos or phones.
 
 Before a closed preview pilot, confirm sponsor access and the actual UK number/device/protocol path. Test JOIN, synthetic attachment rejection, approval, late opt-in, STOP/DELETE, repeated callbacks and outages on real devices. Record only random references, counts, timing and coarse outcomes. A valid +44 number or mocked iMessage response is not evidence of successful UK texting. No UK delivery capability is verified here.
 
