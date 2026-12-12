@@ -84,24 +84,22 @@
 </section>
 <div id="requestOptions" hidden>
 <div id="findActions">
+  <a id="sms" class="cta upRight" hidden>Start by text</a>
   <button id="findPhotos" class="secondary" aria-haspopup="dialog" hidden>Use browser</button>
 </div>
 <section id="byText" aria-label="Find your photos by text" hidden>
 <small id="sandboxNote" hidden>Texting is limited to the registered test phone.</small>
-<ol class="textSteps">
-  <li><div>Send the prepared message to <bdi id="smsNumber"></bdi>.
-    <div class="messageActions">
-      <a id="sms" class="cta upRight" hidden>Start by text</a>
-      <small>Blank draft? <button type="button" id="copyJoin" class="text copyAction" aria-live="polite"><span>Copy message</span><span class="success">✓ Copied</span></button></small>
-    </div>
+<ol class="textSteps" role="list">
+  <li><div><b>Send the prepared message</b> to <bdi id="smsNumber"></bdi>.
+    <small>Blank draft? <button type="button" id="copyJoin" class="text copyAction" aria-live="polite"><span>Copy message</span><span class="success">✓ Copied</span></button></small>
     <input id="joinFallback" aria-label="Prepared message" readonly hidden>
     <small id="smsHint" role="status"></small>
   </div></li>
-  <li><div>To agree to face matching, reply <b>I AGREE</b> followed by your first and last name.
-    <small>Example: I AGREE Alex Smith</small>
+  <li><div><b>Reply I AGREE</b> with your first and last name.
+    <small>For example, I AGREE Alex Smith</small>
   </div></li>
-  <li><div><b>Wait for our reply.</b> When asked, send one selfie by iMessage or MMS.
-    <small>JPEG or PNG, no caption. Photos arrive in chat.</small>
+  <li><div><b>Wait for our reply.</b> Then send one selfie.
+    <small>iMessage or MMS · JPEG or PNG · No caption</small>
   </div></li>
 </ol>
 </section>
