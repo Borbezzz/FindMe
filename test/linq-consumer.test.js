@@ -99,7 +99,16 @@ function setup() {
     invitation, cameras, approvals, sent, calls, flags, bridge, make, message, approve, fetchImpl}
 }
 
-test('JOIN uses a host invite, sends link-free instructions, and deduplicates concurrent retries', async () => {
+function checkMessageLinks(sent) {
+  for (const text of sent.values()) {
+    const urls = text.match(/https?:\/\/\S+/gi) ?? []
+    const intro = text.includes('Terms: ')
+    assert.deepEqual(urls, intro ? ['https://example.invalid/terms.html#messages'] : [])
+    if (intro) assert.match(text, /18\+.*face matching/)
+  }
+}
+
+test('JOIN uses a host invite, links only to the messaging terms, and deduplicates concurrent retries', async () => {
   const f = setup(), m = f.message(`JOIN ${f.invitation}`)
   const results = await Promise.allSettled(Array.from({length: 6}, () => f.make().processMessage(m)))
   assert.equal(results.filter(r => r.status === 'fulfilled' && r.value === 'sent').length, 1)
@@ -107,11 +116,11 @@ test('JOIN uses a host invite, sends link-free instructions, and deduplicates co
   assert.equal(f.calls.redeem, 1)
   assert.equal(await f.make().processMessage({...m, deliveryId: randomUUID()}), 'duplicate')
   const [reply] = f.sent.values()
-  assert.match(reply, /first and last name.*I AGREE Alex Smith/)
-  assert.match(reply, /2\. Wait for our reply.*\n3\. Only then send one JPEG or PNG selfie/)
+  assert.match(reply, /first and last name.*\nExample: I AGREE Alex Smith/)
+  assert.match(reply, /\n\n2\. Wait for our reply.*\n\n3\. Send one selfie without a caption/)
   assert.match(reply, /on our server/)
-  assert.match(reply, /organiser's browser/)
-  assert.doesNotMatch(reply, /https?:|locally/)
+  assert.match(reply, /Terms: https:\/\/example\.invalid\/terms\.html#messages\n\nSTOP/)
+  checkMessageLinks(f.sent)
   const onDisk = JSON.stringify([...f.storage.records.values()])
   for (const value of [f.invitation, f.sender, f.chatId, f.grant.grantId, [...f.cameras.values()][0].url])
     assert.equal(onDisk.includes(value), false)
@@ -400,7 +409,7 @@ test('real A bridge round trip: JOIN URL, selfie request, approval, late opt-in,
   const approval = await f.upload()
   await service(approval)
   assert.equal(f.sent.size, 3)
-  assert.doesNotMatch([...f.sent.values()].join(' '), /https?:/i)
+  checkMessageLinks(f.sent)
   const galleryAccess = await f.gallery()
   assert.equal((await service({...galleryAccess, action: 'view'})).photos.length, 1)
   await service(approval)
@@ -894,7 +903,7 @@ test('one consented attachment becomes an encrypted request and only the approve
   await assert.rejects(f.bridge.media(token))
 })
 
-test('only an explicitly provisioned single-photo phone test can auto-approve a direct request',async()=>{
+test('the legacy auto-approval shortcut stays limited to the registered single-photo test',async()=>{
   const f=await directFixture({privateTest:true})
   assert.match([...f.sent.values()][0],/sends a match automatically/)
   await f.send('I AGREE Test Guest')
@@ -904,7 +913,7 @@ test('only an explicitly provisioned single-photo phone test can auto-approve a 
   assert.equal(requests[0].auto,true)
   await f.call('approve',{id:requests[0].id,photos,automatic:true})
   assert.equal(f.direct.length,1)
-  assert.match([...f.sent.values()].at(-1),/Your phone test matched 1 photo/)
+  assert.match([...f.sent.values()].at(-1),/FindMe matched 1 photo/)
   await f.send('STOP')
   await assert.rejects(f.bridge.media(new URL(f.direct[0].url).searchParams.get('photo')))
 })
@@ -924,23 +933,32 @@ test('stale consent, duplicate images and STOP never authorise downloads',async(
 
 test('a chat release delivers all approved photos in batches without a link',async()=>{
   const f=await directFixture({album:true})
-  assert.match([...f.sent.values()][0],/host checks photos/)
+  assert.match([...f.sent.values()][0],/matching photos here automatically/)
   for(let i=0;i<3;i++)await f.call('upload',{consent:true,jpeg:f.jpeg.toString('base64')})
   await f.send('I AGREE Jo Smith')
   await f.consumer.processMessage(f.photo())
+  const receipt=[...f.sent.values()].at(-1)
+  assert.match(receipt, /^Selfie received.*\n\nAllow about 1 minute.*organiser/)
+  assert.match(receipt, /\n\n.*send your photos here automatically/)
+  assert.doesNotMatch(receipt, /https?:/)
+  await f.send('HELP')
+  assert.doesNotMatch([...f.sent.values()].at(-1), /1 minute/)
   const {requests,photos}=await f.call('view')
   assert.equal(photos.length,4)
   await f.call('approve',{id:requests[0].id,photos,verified:true})
   const reply=[...f.sent.values()].at(-1)
   assert.match(reply,/The host approved 4 photos/)
-  assert.match(reply,/Reply MORE 2/)
+  assert.match(reply,/\n\nReply MORE 2/)
+  assert.doesNotMatch(reply,/https?:/)
   assert.equal(new Set(f.direct.map(m=>m.url)).size,3)
   assert.equal(f.direct.length,3)
   await f.send('MORE 2')
   assert.equal(new Set(f.direct.map(m=>m.url)).size,4)
   assert.equal(f.direct.length,4)
-  assert.doesNotMatch([...f.sent.values()].join(' '),/https?:/i)
+  checkMessageLinks(f.sent)
   assert.doesNotMatch([...f.sent.values()].at(-1),/Reply MORE/)
+  await f.send('HELP')
+  assert.match([...f.sent.values()].at(-1), /search is complete/)
   await f.send('MORE 3')
   assert.equal(f.direct.length,4)
   f.tick(600001)
@@ -969,7 +987,7 @@ test('a first name alone and a photo dated before confirmation cannot authorise 
   await f.consumer.processMessage(f.photo())
   assert.deepEqual(f.calls,['GET','download','DELETE'])
   assert.equal((await f.call('view')).requests[0].label,'Zoë de la Cruz')
-  assert.doesNotMatch([...f.sent.values()].join(' '),/https?:/)
+  checkMessageLinks(f.sent)
 })
 
 test('repeat JOIN and expired selfie windows give a usable next step',async()=>{
@@ -983,7 +1001,7 @@ test('repeat JOIN and expired selfie windows give a usable next step',async()=>{
   await f.send('I AGREE Jo Smith')
   await f.consumer.processMessage(f.photo())
   assert.deepEqual(f.calls,['GET','download','DELETE'])
-  assert.doesNotMatch([...f.sent.values()].join(' '),/https?:/)
+  checkMessageLinks(f.sent)
 })
 
 test('a complete JPEG reaches the real face model and a missing face gets a distinct retry',async()=>{
@@ -997,6 +1015,7 @@ test('a complete JPEG reaches the real face model and a missing face gets a dist
     const reply=[...f.sent.values()].at(-1)
     assert.match(reply,downloadError?/download your selfie/:/clear close-up/)
     assert.match(reply,/Wait for our reply/)
+    assert.doesNotMatch(reply,/Selfie received|1 minute/)
     assert.equal((await f.call('view')).requests.length,0)
   }
 })
