@@ -21,13 +21,19 @@ Live allocation requires all gates below:
 | `LUXOR_RETENTION_CONFIRMED` | `true` only after reviewing payload/log retention |
 | `LUXOR_API_KEY` | Authorized server-only `lx_`/`tk_` key |
 
-These gates do not automatically verify account balance or provider privacy. No paid job was enabled or run during implementation. No automatic provider fallback exists.
+These gates do not verify account balance or provider privacy. Keep them off for real events until the required checks pass. The worker has no automatic provider fallback.
 
 ## Synthetic smoke and proof
 
 `node worker/smoke.mjs` uses generated, non-biometric coordinates. It still creates a potentially billable sandbox and requires every gate above. Success prints a redacted receipt: random job ID, hashed session reference, model, counts, elapsed time, termination confirmation and `fixture: synthetic`. No vectors, asset IDs, names, phone numbers, gallery secrets or provider exceptions are printed. Retain it only after an actual provider execution. Fake-adapter tests are not execution proof.
 
-`node --test test/worker.test.js` exercises shared scoring, the actual stdin process, consent/credit gates, disabled network/storage, bad outputs, deadlines and failed cleanup. The live SDK was installed and inspected, but sponsor credentials and confirmed credits were unavailable. A real execution receipt remains outstanding.
+`node --test test/worker.test.js` checks scoring, input handling, consent, isolation, errors and cleanup without contacting Luxor.
+
+The [test receipt](luxor-smoke.json) records a real Sandbox run with synthetic data. The worker compared one query with two assets, found the expected match and closed the session. This checks execution only. It does not measure face recognition accuracy.
+
+The worker writes its three modules to the [default guest home](https://luxor.ai/docs/sandbox/base-image) with ordinary user permissions. Only synthetic coordinates went through standard input in this test.
+
+To repeat the test from the project root, install the worker dependencies. Keep the key in the ignored `.env.local` file. After checking credits and data retention, set the three flags above for the test process only. Run `node --env-file=.env.local worker/smoke.mjs`.
 
 ## Model and accuracy review
 

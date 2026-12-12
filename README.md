@@ -10,7 +10,9 @@ Use Node 22+ and Python 3. Run `npm ci`, `npm test` and `npm run dev`. Open http
 
 The local finder accepts up to 500 images and short videos, each up to 40 MB. Use JPG, PNG, WebP or a browser-playable MP4, MOV or WebM clip of up to 60 seconds. It samples every two seconds and groups neighbouring matches. Tap a timestamp to play the original from that point. Brief appearances can be missed.
 
-The finder compares faces in browser memory. It does not upload files. Use only media of consenting adults. A face match can be wrong and cannot prove identity. Start over clears page selections. Hosted events use separate private storage. Linq and Luxor are not connected.
+The finder compares faces in browser memory. It does not upload files. Use only media of consenting adults. A face match can be wrong and cannot prove identity. Start over clears page selections. Hosted events use separate private storage.
+
+The [Luxor worker](worker/README.md) passed a [Sandbox test](worker/luxor-smoke.json) with synthetic data. Real event matching stays in the browser. [Linq messaging](lib/linq/README.md) is limited to configured previews.
 
 Built with Codex. Face detection, landmarks and embeddings use [@vladmandic/face-api](https://github.com/vladmandic/face-api) and its bundled models. The build copies its MIT licence to /face-api-LICENSE.txt.
 

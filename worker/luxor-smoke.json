@@ -1,0 +1,13 @@
+{
+  "provider": "luxor",
+  "jobId": "7adff752-87a1-46d3-8021-5d78bcfb3162",
+  "model": "findme-faceapi-128-v1",
+  "sessionRef": "d710f366421cf33cc43f7a2d8da98b413d812e4f932c36264a6917b567937a51",
+  "queries": 1,
+  "assets": 2,
+  "candidates": 1,
+  "elapsedMs": 2035,
+  "terminated": true,
+  "fixture": "synthetic",
+  "passed": true
+}

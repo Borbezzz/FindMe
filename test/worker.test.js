@@ -76,7 +76,7 @@ function sandboxFixture() {
     async writeFile(path, data) {calls.push(['file', path]); assert.equal(data.includes(input.jobId), false)},
     run(argv, options) {
       calls.push(['run', argv])
-      assert.deepEqual(argv, ['node', '/tmp/run.mjs'])
+      assert.deepEqual(argv, ['node', '/home/tenki/run.mjs'])
       assert.equal(options.withSecrets, false)
       assert.ok(options.signal instanceof AbortSignal)
       if (flags.runHangs) return new Promise(() => {})
@@ -129,6 +129,8 @@ test('Luxor transfers only descriptors over stdin and returns a redacted receipt
   assert.deepEqual(result.candidates, await findCandidates(f.input))
   assert.equal(result.proof.terminated, true)
   assert.equal(result.proof.assets, 1)
+  assert.deepEqual(f.calls.filter(call => call[0] === 'file').map(call => call[1]),
+    ['/home/tenki/descriptor.mjs', '/home/tenki/match.mjs', '/home/tenki/run.mjs'])
   assert.deepEqual(f.calls.slice(-2), ['terminated', 'client_closed'])
   for (const privateValue of [f.input.assets[0].id, f.authorization.eventId, f.authorization.grantId, f.env.LUXOR_API_KEY])
     assert.equal(JSON.stringify(result.proof).includes(privateValue), false)

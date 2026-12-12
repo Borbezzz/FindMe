@@ -2,6 +2,8 @@ import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {validateJob, MODEL, THRESHOLD, isRandomId} from './match.js'
 
+// Luxor's default guest can write to its home directory without elevated access.
+const guestHome = '/home/tenki'
 const fail = code => { throw new Error(code) }
 const within = async (promise, ms, code) => {
   let timer
@@ -61,12 +63,12 @@ export function createLuxorMatcher({env = process.env, createClient = defaultCli
       try { session = await within(pending, remaining(), 'luxor_timeout') }
       catch (error) { abandoned = true; session = error.session; throw error }
       await within(session.waitReady(remaining()), remaining(), 'luxor_timeout')
-      await within(session.writeFile('/tmp/descriptor.mjs', scorer), remaining(), 'luxor_timeout')
-      await within(session.writeFile('/tmp/match.mjs', matcher.replace("'../web/descriptor.js'", "'./descriptor.mjs'")), remaining(), 'luxor_timeout')
-      await within(session.writeFile('/tmp/run.mjs', runner.replace("'./match.js'", "'./match.mjs'")), remaining(), 'luxor_timeout')
+      await within(session.writeFile(`${guestHome}/descriptor.mjs`, scorer), remaining(), 'luxor_timeout')
+      await within(session.writeFile(`${guestHome}/match.mjs`, matcher.replace("'../web/descriptor.js'", "'./descriptor.mjs'")), remaining(), 'luxor_timeout')
+      await within(session.writeFile(`${guestHome}/run.mjs`, runner.replace("'./match.js'", "'./match.mjs'")), remaining(), 'luxor_timeout')
       bytes = Buffer.from(JSON.stringify(input))
       // Stdin avoids sensitive argv/env, shell interpolation and payload files.
-      processHandle = session.run(['node', '/tmp/run.mjs'], {
+      processHandle = session.run(['node', `${guestHome}/run.mjs`], {
         stdin: new ReadableStream({start(controller) {controller.enqueue(bytes); controller.close()}}),
         timeoutMs: remaining(), signal: AbortSignal.timeout(remaining()), withSecrets: false
       })
