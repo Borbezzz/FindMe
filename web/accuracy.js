@@ -1,3 +1,4 @@
+import './analytics.js'
 import {convert} from './photo.js'
 import {eventFaces,ready,referenceFace} from './match.js'
 import {model,rank} from './descriptor.js'

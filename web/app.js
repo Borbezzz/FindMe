@@ -1,3 +1,4 @@
+import './analytics.js'
 import {searchClip,timeLabel} from './video.js'
 import {ready, faces, matches} from './match.js'
 const el=id=>document.getElementById(id)

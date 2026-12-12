@@ -19,6 +19,7 @@
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",
     "@fontsource-variable/newsreader": "5.3.1",
+    "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "2.9.0",
     "@vladmandic/face-api": "1.7.15",
     "fflate": "0.8.4",

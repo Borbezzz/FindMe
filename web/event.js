@@ -1,3 +1,4 @@
+import './analytics.js'
 import {convert} from './photo.js'
 import QRCode from 'qrcode'
 import {zipSync} from 'fflate'

@@ -1,8 +1,12 @@
+import { inject } from '@vercel/analytics'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import { ChromaticImage } from '@/components/ui/chromatic-image'
 import FlipWordsDemo from './flip-words-demo'
+
+// Initialize Vercel Web Analytics
+inject()
 
 const words = document.getElementById('words')!
 const root = createRoot(document.getElementById('cover')!)

@@ -1,3 +1,5 @@
+import './analytics.js'
+
 const el=id=>document.getElementById(id)
 el('guide').onclick=()=>el('instructions').showModal()
 el('open').onclick=()=>el('join').showModal()
