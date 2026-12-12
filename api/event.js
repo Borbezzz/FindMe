@@ -1,7 +1,7 @@
 import {store} from '../lib/event-store.js'
 import {BlobPreconditionFailedError} from '@vercel/blob'
 import {events,Problem} from '../lib/events.js'
-import {notifyApproved,revoke} from '../lib/linq/deployment.js'
+import {notifyApproved,revoke,messagingEnabled} from '../lib/linq/deployment.js'
 
 export default async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store')
