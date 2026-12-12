@@ -95,7 +95,7 @@ Before uploading, confirm that everyone pictured is an adult and agrees to face 
 | **Copy text message link** | Guests can request their matches in Messages without seeing the full album. |
 | **Copy organiser link** | Anyone with this link can manage the event. Keep it private. Use **Previous event** to reopen it. |
 
-**Keep the organiser page open** while guests search. FindMe returns likely matches automatically. There’s no manual review before delivery.
+**Keep the organiser page open** while guests search. To close the tab after uploading, run the [local matcher](worker/README.md) on your computer. Keep the computer awake and online. FindMe sends likely matches automatically without manual review.
 
 ---
 
@@ -162,7 +162,7 @@ Vercel runs `npm run build` and serves `dist`. Configure a private Blob store. S
 
 The server limits new events per day. The browser resizes uploads to fit within 1,800 pixels per side. Each JPEG must fit the 3 MB limit.
 
-Follow the [Linq setup](lib/linq/README.md#server-configuration) for messaging. For photo grouping, set `LUXOR_API_KEY` and `LUXOR_GROUPS_ENABLED=true` on the server. Each event allows three checks. The [experimental sandbox matcher](worker/README.md) stays disabled for guest searches. Shelled Cloud needs no app credentials.
+Follow the [Linq setup](lib/linq/README.md#server-configuration) for messaging. For photo grouping, set `LUXOR_API_KEY` and `LUXOR_GROUPS_ENABLED=true` on the server. Each event allows three checks. The [experimental sandbox matcher](worker/README.md#experimental-descriptor-worker-and-luxor-adapter) stays disabled for guest searches. Shelled Cloud needs no app credentials.
 
 </details>
 
