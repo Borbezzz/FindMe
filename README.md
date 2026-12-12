@@ -2,7 +2,7 @@
 
 The hackathon ends. Someone shares a Google Drive folder with 327 photos. You want the two of your team on stage.
 
-FindMe lets you ask for those shots in the same chat where you send a selfie. The organiser checks the matches and you get the photos back in Messages. You can also use your browser.
+Open the FindMe link to browse every shot. For a shortcut, send a selfie in Messages and get your photos back in the same chat. The organiser checks each selection before sending it. You can also use your browser.
 
 **[Try the finder without an invite](https://findme-shipmas.vercel.app/finder.html)** · [Open an invitation](https://findme-shipmas.vercel.app/#join) · [Host an event](https://findme-shipmas.vercel.app/event.html)
 
@@ -22,7 +22,9 @@ The first search downloads the face model. Your files stay in the browser. With 
 
 [Host an event](https://findme-shipmas.vercel.app/event.html), enter a name and add an optional cover. Save the private organiser code. It opens **Previous event** on another device.
 
-Only organisers can add event photos. Upload them once, keep the organiser page open and choose **Invite guests**. You can share the QR code or drop the invitation link alongside your usual album link. FindMe has no direct connection to Drive or Dropbox.
+Only organisers can add photos. Upload the files once and choose **Copy guest link** or **Show QR**. Anyone with that link can browse and save every shot, including later uploads. Check that everyone pictured agrees before sharing. FindMe has no direct connection to Drive or Dropbox.
+
+Guests can open the link directly or paste it into **Find my photos** on the homepage. They need no selfie to browse. A selfie is required for a personal selection. Keep the organiser page open to match requests.
 
 | Open the invite | Request your photos | Save the selection |
 | :---: | :---: | :---: |
@@ -30,13 +32,13 @@ Only organisers can add event photos. Upload them once, keep the organiser page 
 
 *We used a sample event and the site's cover image to keep guest photos private.*
 
-**By message** · The Linq sandbox accepts one registered test phone. Scan the QR code, tap **Start by text** and send the prepared `JOIN` message. Read the reply. If you agree, send `I AGREE Jo` with your own name. Wait for confirmation, then send one JPEG or PNG selfie by iMessage or MMS. SMS alone carries text.
+**By message** · The Linq sandbox accepts one registered test phone. The phone number serves more than one event. Tap **Start by text** on the album page and send the prepared `JOIN` message. Read the reply. If you agree, send `I AGREE Jo` with your own name. Wait for confirmation, then send one JPEG or PNG selfie by iMessage or MMS. SMS alone carries text.
 
 **In the browser** · Anyone with an invitation can choose **Use a selfie in this browser**. Enter a name the organiser knows, select one or two selfies and consent to matching. Leave the request open to see the results.
 
 The organiser’s browser compares new requests with the saved album index. It also checks new photos against active requests. The organiser verifies the guest in person and selects the shots to release. A chat request gets up to three photos in Messages and a private link to the full selection. Guests can download individual files or a ZIP.
 
-A separate one-photo test can send a match automatically to the registered phone. Regular events always require organiser approval. Our automated tests simulate Linq. The full selfie exchange still needs a real phone test.
+A separate one-photo test can send a match automatically to the registered phone. Regular events require approval for personal selections. Our automated tests simulate Linq. The full selfie exchange still needs a real phone test.
 
 ## Merry Shipmas London
 
@@ -61,7 +63,7 @@ The [ranking code](web/descriptor.js) suggests photos with a distance below 0.51
 | Browser selfie | The selfie stays on your device. Your browser [encrypts the measurements](web/private-search.js) for the organiser. These measurements can identify you. |
 | Chat selfie | Linq receives the image. After consent, FindMe downloads it, measures the face on the server and asks Linq to delete the attachment. Linq may retain media until deletion. FindMe stores the encrypted measurements and discards the selfie. |
 | Matching | The organiser can use the guest’s measurements for up to an hour. Approval or withdrawal ends access and requests deletion. Reply `STOP` to stop messages or `DELETE` to withdraw. |
-| Gallery | Anyone with the link can view it for up to an hour. **Revoke shared links** blocks guest and gallery links. People keep any copies they already saved. |
+| Gallery | Anyone with the link can view it for up to an hour. **Revoke shared links** blocks album links, guest requests and personal galleries. People keep any copies they already saved. |
 
 ## Run locally
 

@@ -47,7 +47,7 @@ export default async function handler(req,res){
     }
     const result=await events(store,process.env.FINDME_HOST_CODE,Date.now,{notifyApproved,revoke,
       group:groupingEnabled(process.env)?findGroups:undefined})(input)
-    if((req.body.action==='invite'||result.canText) && messagingEnabled(process.env) && /^\+[1-9]\d{6,14}$/.test(process.env.LINQ_NUMBER)){
+    if((req.body.action==='invite'||result.canText||result.role==='host') && messagingEnabled(process.env) && /^\+[1-9]\d{6,14}$/.test(process.env.LINQ_NUMBER)){
       result.line=process.env.LINQ_NUMBER
       result.sandbox=process.env.LINQ_MODE==='sandbox'
     }

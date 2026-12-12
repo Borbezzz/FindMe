@@ -4,8 +4,9 @@ import QRCode from 'qrcode'
 import {zipSync} from 'fflate'
 import {referenceFace,ready} from './match.js'
 import {album,photoLoader} from './album.js'
-import {albumLimit,organiserCode,readCode} from './photo-index.js'
-import {createHostKeys,seal} from './private-search.js'
+import {albumLimit,readCode} from './photo-index.js'
+import {setupSharing} from './guest-links.js'
+import {seal} from './private-search.js'
 const el=id=>document.getElementById(id)
 const tell=s=>el('status').textContent=s
 const reveal=(...ids)=>ids.forEach(id=>el(id).hidden=false)
@@ -14,11 +15,14 @@ const selected=new Set(),images=new Map()
 const link=({event,secret})=>location.origin+'/event.html#'+new URLSearchParams({event,secret})
 const library=album(auth,api),previews=photoLoader(api)
 let busy=false,request=null,hostPublicKey,hostTimer,version,edit=0
-let invitationVisible=false,coverUrl,restoring=false
+let coverUrl
+const showSharing=setupSharing({auth,api,link,displayLink})
 function displayCover(file){
   if(coverUrl)URL.revokeObjectURL(coverUrl)
   el('eventCover').hidden=!file
-  if(file)el('eventCover').src=coverUrl=URL.createObjectURL(file)
+  el('miniCover').hidden=!file
+  coverUrl=file?URL.createObjectURL(file):null
+  if(file)el('miniCover').src=el('eventCover').src=coverUrl
 }
 el('coverFile').onchange=()=>{
   const file=el('coverFile').files[0]
@@ -26,10 +30,9 @@ el('coverFile').onchange=()=>{
   el('coverLabel').textContent=file?'Change cover photo':'Add a cover photo'
 }
 function hideLink(){
-  el('links').hidden=true
-  el('guestLink').setAttribute('aria-expanded','false')
-  invitationVisible=false
+  el('links').close()
 }
+el('closeQR').onclick=hideLink
 function chooseTab(create){
   displayCover(create?el('coverFile').files[0]:null)
   el('create').hidden=!create
@@ -46,23 +49,9 @@ action('reopen',async()=>{
   if(result.role!=='host')throw new Error('Use the organiser code.')
   enter(credentials)
 },'onsubmit')
-el('saveCode').onclick=()=>{
-  const url=URL.createObjectURL(new Blob([organiserCode(auth)],{type:'text/plain'}))
-  saveFile(url,'FindMe-'+auth.event.slice(0,6)+'-organiser.txt')
-  el('codeNote').textContent='Keep this file private. Paste its contents into Reopen event.'
-  setTimeout(()=>URL.revokeObjectURL(url),30000)
-}
-el('copyCode').onclick=async()=>{
-  const value=organiserCode(auth)
-  try{await navigator.clipboard.writeText(value);el('copyCode').textContent='Copied. Keep it private.'}
-  catch{el('settings').open=true;el('privateCode').value=value;reveal('privateCode');el('privateCode').select()}
-}
-el('settings').ontoggle=()=>{
-  if(el('settings').open)return
-  el('privateCode').hidden=true
-  el('privateCode').value=''
-  el('copyCode').textContent='Copy code'
-}
+
+// A pasted event link can change just the fragment of an already open page.
+window.addEventListener('hashchange',()=>location.reload())
 window.addEventListener('pagehide',()=>{clearInterval(hostTimer);library.clear();previews.clear()})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 function resetSelection(){
@@ -85,14 +74,9 @@ function saveFile(href,name){
 function action(id,fn,ev='onclick'){
   el(id)[ev]=async e=>{
     if(ev==='onsubmit')e.preventDefault()
-    if(id==='guestLink'&&restoring){
-      el(id).disabled=true
-      try{await fn(e)}catch(err){tell(err.message)}finally{el(id).disabled=false}
-      return
-    }
     if(busy)return tell('Wait for the current action to finish.')
     busy=true
-    if(id!=='guestLink')hideLink()
+    hideLink()
     edit++
     tell('')
     try{await fn(e)}catch(err){tell(err.message||'Try again.')}finally{busy=false}
@@ -105,17 +89,12 @@ async function api(action,body={}){
   return action==='photo'||action==='cover'?res.blob():res.json()
 }
 function displayLink(data,message){
-  invitationVisible=!!data.invite
-  el('guestLink').setAttribute('aria-expanded',String(invitationVisible))
   el('url').value=link(data)
-  el('lineNote').hidden=!data.line
-  el('lineNote').textContent=data.line?'Guests can text JOIN with this link to '+data.line+(data.sandbox?' (test phone only).':'.'):''
   el('kind').textContent=message
   QRCode.toCanvas(el('qr'),el('url').value,{width:240,margin:4})
   el('saveQR').onclick=()=>saveFile(el('qr').toDataURL(),'FindMe-invite.png')
   el('copy').textContent='Copy link'
-  reveal('links')
-  el('links').scrollIntoView({block:'nearest'})
+  el('links').showModal()
 }
 el('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(el('url').value);el('copy').textContent='Copied'}
@@ -126,6 +105,7 @@ function renewing(){
   return !!photos&&photos.length===selected.size&&photos.every(id=>selected.has(id))
 }
 function update(){
+  el('review').classList.toggle('empty',!selected.size&&!request)
   el('share').disabled=!selected.size
   el('remove').disabled=!selected.size
   const label=renewing()?'Renew gallery for '+request.label:request?'Approve for '+request.label:'Share selection'
@@ -134,26 +114,31 @@ function update(){
 }
 async function view(snapshot){
   const event=snapshot?.role?snapshot:await api('view')
-  const host=event.role==='host'
+  const host=event.role==='host',browsing=event.role==='invite'&&event.sharedAlbum===true
+  document.body.classList.toggle('organising',host)
+  document.body.classList.toggle('browsing',browsing)
+  el('eyebrow').textContent=host?'Organiser':browsing?'Event album':'Private event'
   el('title').textContent=event.name
   if(event.cover&&!coverUrl)displayCover(await api('cover'))
   el('description').textContent={
     invite:event.line?'Request your photos by message or use this browser.':'Add a selfie to request your photos. Your organiser checks each match.',
     guest:event.photos.length?'Your host has shared these photos.':event.until?'Your selection is no longer available.':'Waiting for host review. This page checks for photos every 15 seconds for 10 minutes.',
-    host:'Save your code to return. Keep this page open to match new requests.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
+    host:'Anyone with the guest link can browse all photos. Keep this page open to match requests.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
   if(event.role==='invite'){
-    if(!event.pub||!crypto.subtle){
+    if(!browsing&&(!event.pub||!crypto.subtle)){
       el('description').textContent=event.pub
         ?'Open this invite in a browser that supports secure connections to use your selfie.'
-        :'Ask the organiser to open Invite guests again. Then refresh this page to add your selfie.'
+        :'Ask the organiser to copy a new guest link. Then refresh this page to add your selfie.'
       return
     }
+    if(browsing)el('description').textContent=event.line?'':'Browse the album or use a selfie to find your photos.'
     if(event.line){
-      const join='JOIN '+auth.event+'.'+auth.secret
-      const hint='Send the prepared JOIN message to '+event.line+'.'
+      const join='JOIN '+auth.event+'.'+(event.joinSecret||auth.secret)
+      const hint='Text '+event.line+' to find your photos. Send the prepared JOIN message, then follow the reply to send a selfie by iMessage or MMS.'
       const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
       el('sms').href='sms:'+event.line+(apple?'&':'?')+'body='+encodeURIComponent(join)
-      el('smsHint').textContent=(event.sandbox?'Only the registered test phone can text. Other guests can use the browser below. ':'')+hint
+      el('smsHint').textContent=hint
+      el('sandboxNote').hidden=!event.sandbox
       el('copyJoin').onclick=async()=>{
         try{
           await navigator.clipboard.writeText(join)
@@ -168,11 +153,13 @@ async function view(snapshot){
       }
       reveal('byText')
     }
-    hostPublicKey=event.pub
-    el('capture').open=!event.line
-    el('capture').classList.toggle('solo',!event.line)
-    reveal('capture','request')
-    return
+    if(event.pub&&crypto.subtle){
+      hostPublicKey=event.pub
+      el('capture').open=!event.line&&!browsing
+      el('capture').classList.toggle('solo',!event.line&&!browsing)
+      reveal('capture','request')
+    }
+    if(!browsing)return
   }
   if(event.role==='guest'){
     reveal('guest')
@@ -182,6 +169,7 @@ async function view(snapshot){
     if(!event.photos.length&&!event.until)watchRequest()
   }
   if(host){
+    showSharing(event)
     el('requests').replaceChildren()
     reveal('host','workspace','danger','review')
     if(event.testOnly){
@@ -197,7 +185,7 @@ async function view(snapshot){
   tell(event.photos.length?'Loading photos…':'')
   reveal('panel')
   el('expiry').textContent='Access ends '+new Date(event.until||event.expires).toLocaleString()+'.'
-  el('heading').textContent=host?'Review photos':'Your photos'
+  el('heading').textContent=host?'Event photos':browsing?'All photos':'Your photos'
   el('count').textContent=event.photos.length+(event.photos.length===1?' photo':' photos')
   previews.clear()
   el('grid').replaceChildren()
@@ -206,7 +194,7 @@ async function view(snapshot){
   el('download').hidden=true
   if(!event.photos.length)el('grid').textContent=host?'Add photos to start matching requests.':'No photos yet.'
   for(const id of event.photos){
-    const tile=document.createElement(host?'button':'a')
+    const tile=document.createElement(host||browsing?'button':'a')
     const img=new Image()
     img.alt='Photo '+(images.size+1)
     tile.append(img)
@@ -216,10 +204,13 @@ async function view(snapshot){
       update()
       hideLink()
     }
-    else tile.download='FindMe-'+(images.size+1)+'.jpg'
+    else if(browsing){
+      const index=images.size
+      tile.onclick=()=>preview(index)
+    }else tile.download='FindMe-'+(images.size+1)+'.jpg'
     images.set(id,{tile})
     el('grid').append(tile)
-    previews.watch(id,tile,img,host)
+    previews.watch(id,tile,img,{host,browsing})
   }
   tell('')
   if(host){
@@ -230,13 +221,45 @@ async function view(snapshot){
     await refreshRequests(event)
     watchHost()
   }
-  el('download').hidden=host||!event.photos.length
+  el('download').hidden=host||browsing||!event.photos.length
   if(event.role==='guest')el('panel').hidden=!event.photos.length
+}
+let position=-1,previewUrl
+async function preview(index){
+  if(index<0||index>=images.size)return
+  const {tile}=Array.from(images.values())[index]
+  position=index
+  let photo
+  try{photo=await tile.load()}catch{tell('Could not load that photo. Try again.');return}
+  if(position!==index)return
+  if(previewUrl)URL.revokeObjectURL(previewUrl)
+  previewUrl=URL.createObjectURL(photo)
+  el('fullPhoto').src=el('savePhoto').href=previewUrl
+  el('fullPhoto').alt='Photo '+(index+1)
+  el('photoPosition').textContent=(index+1)+' of '+images.size
+  el('savePhoto').download='FindMe-'+(index+1)+'.jpg'
+  el('backPhoto').disabled=index===0
+  el('nextPhoto').disabled=index===images.size-1
+  if(!el('lightbox').open)el('lightbox').showModal()
+}
+el('closePhoto').onclick=()=>el('lightbox').close()
+el('lightbox').onclose=()=>{
+  position=-1
+  URL.revokeObjectURL(previewUrl)
+  previewUrl=null
+  el('fullPhoto').removeAttribute('src')
+  el('savePhoto').removeAttribute('href')
+}
+el('backPhoto').onclick=()=>preview(position-1)
+el('nextPhoto').onclick=()=>preview(position+1)
+el('lightbox').onkeydown=e=>{
+  if(e.key==='ArrowLeft')el('backPhoto').click()
+  if(e.key==='ArrowRight')el('nextPhoto').click()
 }
 action('create',async e=>{
   const file=el('coverFile').files[0]
   const cover=file?await convert(file):undefined
-  const result=await api('create',{name:e.target.elements.name.value,cover})
+  const result=await api('create',{name:e.target.elements.name.value,cover,sharedAlbum:true})
   enter(result)
 },'onsubmit')
 el('files').onchange=()=>el('filename').textContent=el('files').files.length+' selected'
@@ -348,8 +371,7 @@ function fingerprint(data){return JSON.stringify([data.photos,data.indexed,data.
 async function refreshRequests(data){
   const progress=el('progress')
   try{
-    restoring=true
-    try{await library.load(data,showIndexProgress)}finally{restoring=false}
+    await library.load(data,showIndexProgress)
     await library.scan(data.requests)
     if(data.testOnly){
       for(const item of data.requests)if(item.auto&&item.search){
@@ -443,13 +465,7 @@ function renderRequests(items){
     }
   }
 }
-action('guestLink',async()=>{
-  if(invitationVisible)return hideLink()
-  if(!crypto.subtle)throw new Error('Open this page over HTTPS to create a private selfie invite.')
-  const keys=await createHostKeys(auth)
-  const invitation=await api('invite',{keys})
-  displayLink({...invitation,invite:true},'Scan to request your photos. Only share this with attendees.')
-})
+
 action('suggest',async()=>{
   try{
     const data=await api('view')

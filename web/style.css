@@ -72,13 +72,16 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 #times button,.timestamp,.suggestion{padding:5px 10px;background:#06162cef;color:white;border-radius:20px;font-size:13px}
 .timestamp,.suggestion{position:absolute;bottom:8px;left:8px}
 #times button:hover{background:#335478}
-#add,#danger,#links,#requests{border-top:1px solid var(--line);padding-top:22px;margin-top:25px}
+#danger{margin-top:20px}
 #danger{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:var(--glow)}
 #links{text-align:center}
+#links h2{font-size:28px;padding:0 12px}
+#links #url{font-size:14px}
+#links .close{position:absolute;top:8px;right:12px;font-size:26px;width:35px;height:35px}
 #qr{max-width:100%;display:block;margin:14px auto;border-radius:10px}
 #url{font-size:14px}
 #requests h2,#add h2,#report h3{font-size:29px;font-weight:400}
-#requests button{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;text-align:left}
+#requests button{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;padding:14px 0;overflow-wrap:anywhere;text-align:left}
 #requests button[aria-pressed=true],#requests button:hover{color:var(--glow)}
 #requests small{white-space:nowrap}
 #guestPreview{border-radius:14px;padding:16px;margin:14px 0}
@@ -147,35 +150,65 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 #groupNote{font-size:14px;color:var(--soft);margin:8px 0 12px}
 
 /* Organiser controls */
-.switcher,.hostActions{display:flex;align-items:center;gap:10px;margin:0 0 22px}
+.event main{margin-block:0}
+html:has(.event){scrollbar-gutter:stable}
+.event:has(#start:not([hidden])) main{padding-top:clamp(36px,7svh,96px)}
+#reopen{min-height:292px}
+.event:has(#start:not([hidden])) #eventCover{display:none}
+.switcher{display:flex;align-items:center;gap:10px;margin:0 0 22px}
 .switcher{border:1px solid var(--line);border-radius:28px;padding:4px;background:#05152c55}
 .switcher button{flex:1;justify-content:center;border-radius:24px;padding:12px 4px;font-size:15px}
 .switcher [aria-pressed=true]{background:var(--paper);color:var(--ink)}
-.hostActions{margin:0;flex-wrap:wrap}
-.hostActions .cta{flex:1;min-width:168px}
-.hostActions .secondary{height:54px;margin:0}
-#codeNote:empty,#progress:empty{display:none}
-#queue,#settings,#uploadTools,#capture{border-top:1px solid var(--line);padding:20px 0}
-#workspace{margin-top:24px}
+/* The guest controls stay together. Only the organiser code has a private section. */
+.organising main{grid-template-columns:minmax(345px,.85fr) minmax(0,1.25fr);gap:clamp(32px,5vw,96px);padding-top:clamp(38px,6vh,90px)}
+.organising #title,.browsing #title{font-size:clamp(48px,4.7vw,78px);margin:16px 0 10px}
+.organising .lead,.browsing .lead{font-size:16px;line-height:1.5;max-width:30em;margin-bottom:22px}
+.organising .identity,.browsing .identity{display:flow-root}
+.organising #eventCover,.browsing #eventCover{width:clamp(72px,7vw,110px);aspect-ratio:1;object-fit:cover;float:right;margin:0 0 10px 20px}
+.hostActions,.guestMeta,.privateAccess{display:flex;align-items:center;gap:10px}
+.hostActions{display:grid;grid-template-columns:1fr 1.13fr}
+.hostActions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;font-size:15px;padding:10px 8px;line-height:1.2;margin:0;min-width:0}
+.hostActions:has(#copyPhone[hidden]) button{grid-column:1/-1}
+.hostActions svg,.privateAccess svg,#guestQR svg{width:18px;flex-shrink:0}
+.guestMeta{justify-content:space-between;color:var(--soft);font-size:14px;min-height:44px}
+#guestQR,.privateAccess b{display:inline-flex;align-items:center;gap:7px;font-size:15px}
+#guestQR{white-space:nowrap;padding:10px 0;font-size:14px;color:var(--paper)}
+#guestQR:hover{color:var(--glow)}
+.privateAccess{background:#0b213e80;border-radius:17px;padding:15px 16px;justify-content:space-between;margin-top:15px;backdrop-filter:blur(14px)}
+.privateAccess:has(input:not([hidden])){flex-wrap:wrap}
+.privateAccess b{font-weight:600}
+.privateAccess small{font-size:13px;line-height:1.38;max-width:26ch}
+.privateAccess .secondary{flex-shrink:0;margin:0}
+#miniCover{width:48px;height:48px;object-fit:cover;border-radius:8px}
+#copyStatus:not(:empty){position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:12px 20px;border-radius:18px;background:#fffdf6;color:var(--ink);z-index:10;box-shadow:0 6px 32px #030d2055}
+#progress:empty,.lead:empty,.requestOptions:has(#byText[hidden]):has(#capture[hidden]){display:none}
+#queue,#settings,#uploadTools,#capture{padding:12px 0}
+#workspace{margin-top:18px}
+#queue{margin:8px 0}
 #queue h2{font-size:29px}
 #requests,#add{border:0;margin:0;padding:0}
 #requests button{align-items:baseline;text-align:left}
 #requests button small{margin:0}
-#requests:empty::after{display:block;content:"New requests appear here while this page is open.";font-size:15px;color:var(--soft);padding-top:14px}
+#requests:empty::after{display:block;content:"No requests yet.";font-size:15px;color:var(--soft);padding-top:14px}
 #workspace summary,#capture summary{cursor:pointer;font-size:17px;font-weight:550}
 #workspace details[open] summary,#capture[open] summary{margin-bottom:16px}
 #settings p a{text-decoration:underline;text-underline-offset:4px}
-#settings #danger{margin-top:12px;padding-top:16px}
+#settings #danger{margin-top:16px}
 #capture.solo{border:0;padding:0}
 #capture.solo summary{display:none}
 #byText .textActions{width:100%;gap:16px}
 #byText #sms{display:flex}
-#byText #retention{font-size:14px;margin:6px 0;color:var(--soft)}
+#byText #retention{font-size:14px;color:var(--soft)}
+#retention summary{cursor:pointer}
+#retention p{font-size:14px;margin:8px 0 0}
+#byText #sandboxNote{font-size:13px;line-height:1.4;margin:0}
+#capture{padding-top:0}
 #byText #smsHint{overflow-wrap:anywhere}
 .event .grid>a{min-height:120px}
-#panel.hostPanel .grid{grid-template-columns:repeat(auto-fill,minmax(min(136px,44%),1fr));max-height:min(48vh,495px)}
+#panel.hostPanel .grid{grid-template-columns:repeat(auto-fill,minmax(min(134px,44%),1fr));max-height:min(56vh,665px)}
 #panel.hostPanel .grid:empty{display:block}
 #panel.hostPanel .grid button img{object-fit:contain}
+#review.empty{display:none}
 #panel.hostPanel:has(#review[hidden]){display:none}
 #panel.hostPanel .grid button{width:100%}
 #panel.hostPanel .grid .suggestion{font-size:12px}
@@ -183,10 +216,68 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 
 #eventCover{display:block;width:min(155px,43vw);height:auto;max-height:195px;object-fit:contain;object-position:left;border-radius:14px;margin-bottom:20px}
 #create .pick{margin-top:16px}
-#codeNote{line-height:1.4}
+
 #progress{overflow-wrap:anywhere}
 #indexProgress{padding:0 0 20px;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
 #indexBar{display:block;width:100%;height:7px;margin-top:10px;appearance:none;border:0;border-radius:8px;overflow:hidden;background:var(--line);accent-color:var(--glow)}
 #indexBar::-webkit-progress-bar{background:transparent}
 #indexBar::-webkit-progress-value{background:var(--glow);border-radius:8px}
 #indexBar::-moz-progress-bar{background:var(--glow);border-radius:8px}
+
+/* Full album invites let guests browse without making a selfie request. */
+.browsing main{display:block;padding-top:clamp(36px,6svh,82px)}
+.browsing .intro{max-width:none;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:0 7%;margin:0 0 32px}
+.browsing #byText{margin-bottom:14px;gap:10px}
+.browsing #byText .textActions{gap:6px 20px}
+.browsing #sms{width:auto;min-height:46px;padding:12px 23px;font-size:16px}
+.browsing #byText #smsHint{font-size:17px;color:var(--paper);line-height:1.45}
+.browsing #capture{padding:0}
+.browsing #capture summary{font-size:15px}
+.browsing #panel{background:transparent;backdrop-filter:none;padding:0;border:0}
+.browsing #panel h2{font-size:32px}
+.browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(auto-fill,minmax(min(225px,44%),1fr));gap:12px;overflow:visible}
+.browsing #panel:has(#review[hidden]) .grid button{aspect-ratio:1.22;width:100%;border-radius:11px}
+.browsing #panel:has(#review[hidden]) .grid img{object-fit:cover}
+.browsing #panel:has(#review[hidden]) .grid button:only-child{grid-column:1;max-width:540px}
+.browsing #panel:has(#review[hidden]) .grid:empty{display:block}
+#lightbox{padding:12px 20px;max-width:95vw;width:fit-content;background:#04142ae8}
+#lightbox .row{flex-wrap:nowrap;min-width:180px}
+#lightbox button{width:44px;height:44px;font-size:26px}
+#lightbox img{display:block;max-width:85vw;max-height:73svh;margin:auto;border-radius:6px}
+#lightbox::backdrop{background:#020a18cf}
+body:has(dialog[open]){overflow:hidden}
+@media(max-width:1100px){
+  .hostActions button{font-size:14px;gap:5px}
+  .privateAccess{padding:12px}
+  .privateAccess .secondary{padding-inline:12px}
+}
+@media(max-width:950px){
+  .organising main{grid-template-columns:1fr}
+  .browsing main{width:100%}
+  .browsing .intro{grid-template-columns:1fr;gap:16px}
+  .browsing #eventCover,.organising #eventCover{width:76px;margin:0 0 0 12px}
+  .browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:620px){
+  .organising #title,.browsing #title{font-size:clamp(39px,10.5vw,55px);margin:14px 0 6px}
+  .organising .lead{font-size:15px;margin:12px 0 18px}
+  .browsing .intro{margin-bottom:26px}
+  .browsing #byText #smsHint{font-size:16px}
+  .browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .hostActions{gap:8px}
+  .hostActions button{min-height:48px;font-size:14px}
+  #lineNote,#guestQR{font-size:13px}
+  .privateAccess{padding:14px;gap:8px}
+  .privateAccess small{font-size:12px}
+  .privateAccess .secondary{font-size:13px;padding:10px}
+  .guestMeta{gap:5px;flex-wrap:wrap}
+}
+@media(max-width:415px){
+  .hostActions svg{display:none}
+  .hostActions button{font-size:13px;padding:8px 4px}
+  .privateAccess{flex-wrap:wrap}
+  .privateAccess .secondary{width:100%}
+  .privateAccess small{max-width:none}
+  .browsing #byText .textActions{gap:6px 14px}
+  .browsing #sms{font-size:15px;padding-inline:16px}
+}

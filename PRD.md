@@ -11,23 +11,23 @@ The pilot uses Linq for messaging and Luxor for grouping similar shots. We used 
 [Private search plan, model decision and worker contract](docs/private-search.md)
 
 - [On-device finder](https://findme-shipmas.vercel.app/finder.html) supports folder selection, progressive results, short video timestamps and early stopping. No local photo upload is required.
-- The [host page](https://findme-shipmas.vercel.app/event.html) accepts a name and optional cover. It issues a private organiser code for that event. Only the organiser can upload photos. Guests use an invitation and a selfie to request a private gallery.
+- The [host page](https://findme-shipmas.vercel.app/event.html) accepts a name and optional cover. It issues a private organiser code for that event. Only the organiser can upload photos. Anyone with the new guest link can browse the whole album. Guests can use a selfie to request a personal selection.
 - Linq replies to the registered test phone in sandbox mode. The host browser matches guests against the saved index. Only the separate registered phone test can automatically release its single photo. Luxor receives image comparison scores only.
 
 ## Who needs this
 
 | Person | Job | Success |
 |---|---|---|
-| Event organiser | Collect media without publishing an open album | Creates one event, uploads photos, approves access and can erase it |
+| Event organiser | Share a revocable album link with attendees | Creates one event, uploads photos, approves access and can erase it |
 | Guest in a photo | Find their own appearances, including late uploads | Sends a selfie by iMessage or MMS, or uses the browser. Gets back the approved photos. |
-| Guest declining recognition | Ask for pictures without a face sample | Can contact the organiser outside the selfie request form |
+| Guest declining recognition | Browse without a face sample | Opens the guest link and saves individual shots |
 
-Start with a small, closed event of consenting adults. Keep the public finder empty until a guest selects photos. Keep editing, reels, face search across events, naming strangers, public album browsing and commerce outside scope.
+Start with a small, closed event of consenting adults. Keep the public finder empty until a guest selects photos. Keep editing, reels, face search across events, naming strangers, public album indexing and commerce outside scope.
 
 ## Release sequence
 
 1. **Local proof** — Choose an approved album and selfie. Confirm only expected photos appear. Clear everything with Start over.
-2. **Host album**. The host uploads photos to private storage and shares an invitation. Each gallery contains only the selected photos and expires within an hour.
+2. **Host album**. The organiser uploads photos to private storage. A guest link opens the whole album for the event lifetime. A personal gallery contains only the selected photos and expires within an hour.
 3. **One Text Away** — B receives JOIN through Linq and replies with consent instructions and a browser option. A verifies the invitation. Matching runs in the host browser. A future Luxor option needs separate consent. The host approves the delivery. The guest receives only their approved matches.
 4. **Late photos** — Process new uploads once. Send only new approved matches to subscribed guests. A guest can stop updates or delete their search.
 5. **Video retrieval** — After photos work, sample short videos, merge adjacent matching frames, then return a timestamped link to the original. Never produce an edited movie.
@@ -47,7 +47,7 @@ A owns `web/`, `api/event.js`, `lib/events.js`, deployment and the shared interf
 
 ## Intended guest experience
 
-1. The host distributes a private guest invite. An invitation grants no access to the full album or uploads.
+1. The host shares the album link or QR code. Anyone with it can browse current and future photos. Only the organiser can upload photos. Old request links and the private phone test retain their original limits.
 2. The guest can send the prepared JOIN message or open the invitation directly. In chat, wait for consent and a name before accepting one photo. The browser also offers local capture.
 3. Ask for consent before processing a selfie locally. Accept one face. Reject zero, several, blurred or unreadable faces with a plain retry instruction.
 4. Verify entitlement separately from facial similarity. For the pilot, the host verifies the guest in person and checks selections. An uploaded picture alone cannot verify a guest.

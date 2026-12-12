@@ -90,8 +90,12 @@ export function photoLoader(api){
   let running=0
   const observer=new IntersectionObserver(entries=>{
     for(const {target,isIntersecting} of entries){
+      target.inRange=isIntersecting
       if(isIntersecting)queue.add(target)
-      else queue.delete(target)
+      else{
+        queue.delete(target)
+        target.releasePreview?.()
+      }
     }
     drain()
   },{rootMargin:'140px'})
@@ -104,15 +108,25 @@ export function photoLoader(api){
       tile.load().catch(()=>{}).finally(()=>{running--;drain()})
     }
   }
-  function watch(id,tile,image,host){
+  function watch(id,tile,image,{host,browsing}){
     let loading
+    image.decoding='async'
+    // Keep only nearby originals in memory while browsing a large shared album.
+    // The lightbox holds a separate URL while it's open.
+    if(browsing)tile.releasePreview=()=>{
+      if(!tile.url)return
+      image.removeAttribute('src')
+      URL.revokeObjectURL(tile.url)
+      tile.url=loading=null
+    }
     tile.load=()=>{
       if(!loading)loading=api('photo',{id}).then(blob=>{
         if(!tile.isConnected)return
         tile.url=URL.createObjectURL(blob)
         image.src=tile.url
-        if(!host)tile.href=tile.url
-        observer.unobserve(tile)
+        if(!host&&!browsing)tile.href=tile.url
+        if(!browsing)observer.unobserve(tile)
+        else if(!tile.inRange)tile.releasePreview()
         return blob
       }).catch(error=>{
         loading=null

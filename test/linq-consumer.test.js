@@ -813,7 +813,7 @@ test('expired linked galleries require explicit verified renewal without a new n
   await assert.rejects(f.service({...approval, renew: true}))
 })
 
-async function directFixture({privateTest=false}={}){
+async function directFixture({privateTest=false,album=false}={}){
   const f=setup(),store=createEventStore(f.storage),origin='https://example.invalid'
   const bridge=guestBridge({store,origin,signingKey:randomBytes(32),now:f.now})
   const calls=[],direct=[],attachment=randomUUID()
@@ -840,7 +840,7 @@ async function directFixture({privateTest=false}={}){
   const service=events(store,'test',f.now,{notifyApproved:consumer.notifyApproved,revoke:consumer.revoke})
   const host=await service({action:'create',code:'test',name:'Sample'})
   const keys=await createHostKeys(host)
-  const invite=await service({...host,action:'invite',keys})
+  const invite=await service({...host,action:'invite',keys,album,confirmSharing:album})
   const jpeg=Buffer.concat([Buffer.from([255,216,255]),randomBytes(20),Buffer.from([255,217])])
   await service({...host,action:'upload',consent:true,jpeg:jpeg.toString('base64')})
   if(privateTest){
@@ -912,7 +912,7 @@ test('stale consent, duplicate images and STOP never authorise downloads',async(
 })
 
 test('a chat release attaches up to three photos and links to all approved shots',async()=>{
-  const f=await directFixture()
+  const f=await directFixture({album:true})
   assert.match([...f.sent.values()][0],/host checks photos/)
   for(let i=0;i<3;i++)await f.call('upload',{consent:true,jpeg:f.jpeg.toString('base64')})
   await f.send('I AGREE Jo')

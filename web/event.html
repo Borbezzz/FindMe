@@ -12,10 +12,12 @@
 <header><a class="brand" href="/"><img alt="" src="/mark.svg">FindMe</a><a href="/#join">Find my photos ↗</a></header>
 <main>
 <section class="intro">
+<div class="identity">
 <img id="eventCover" hidden alt="Event cover">
-<div class="label"><i></i> Private event</div>
+<div class="label"><i></i><span id="eyebrow">Private event</span></div>
 <h1 id="title">Host <em>an event.</em></h1>
-<p class="lead" id="description">Create a private album or return to one you manage.</p>
+<p class="lead" id="description">Create an album or return to one you manage.</p>
+</div>
 <div id="start" hidden>
 <div class="switcher">
 <button id="newEvent" aria-pressed="true">New event</button>
@@ -23,8 +25,8 @@
 </div>
 <form id="create">
 <label>Event name<input name="name" placeholder="Studio night" required maxlength="64"></label>
-<label class="pick"><input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp"><span><b id="coverLabel">Add a cover photo</b><small>Optional · Guests see this on their invite</small></span><strong>+</strong></label>
-<p>We’ll generate a private organiser code. Each event stays open for 24 hours.</p>
+<label class="pick"><input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp"><img id="miniCover" alt="" hidden><span><b id="coverLabel">Add a cover photo</b><small>Optional · Guests see this on their invite</small></span><strong>+</strong></label>
+<p>Anyone with the guest link can browse the album for 24 hours. You’ll get a separate private organiser code.</p>
 <button class="cta">Create event <span>↗</span></button>
 </form>
 <form id="reopen" hidden>
@@ -34,17 +36,26 @@
 </form>
 </div>
 <div id="host" hidden>
-<div class="hostActions"><button class="cta" id="guestLink" aria-expanded="false" aria-controls="links">Invite guests <span>↗</span></button>
-<button class="secondary" id="copyCode">Copy code</button></div>
-<small id="codeNote" role="status"></small>
+<div class="hostActions">
+<button class="cta" id="guestLink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.6l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7M14 11a5 5 0 0 0-7.5-.6l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/></svg>Copy guest link</button>
+<button class="secondary" id="copyPhone" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h3l2 5-2 2q1 4 6 6l2-2 5 2v3q0 2-2 2C11 21 3 13 3 5q0-2 2-2Z"/></svg>Copy phone number</button>
 </div>
-<section id="links" hidden><label id="kind" for="url"></label><canvas id="qr" aria-label="QR code for the private link"></canvas><input id="url" readonly><p id="lineNote" hidden></p><button class="secondary" id="saveQR">Save QR code</button><button class="secondary" id="copy">Copy link</button></section>
-
+<div class="guestMeta"><span id="lineNote"></span>
+<button type="button" id="guestQR" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM14 14h3v3h-3zM21 14v3m-7 4h3m4-1v1"/></svg>Show QR</button></div>
+<input id="phoneFallback" aria-label="Phone number" readonly hidden>
+<small id="copyStatus" role="status"></small>
+<div class="privateAccess">
+<div><b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Organiser only</b><small>Don’t share this code or this page’s address.</small></div>
+<button class="secondary" id="copyCode">Copy organiser code</button>
+<input type="text" readonly hidden id="privateCode" aria-label="Private organiser code">
+</div>
+</div>
+<dialog id="links" aria-labelledby="kind"><button id="closeQR" class="close" aria-label="Close">×</button><h2 id="kind"></h2><canvas id="qr" aria-label="QR code for this link"></canvas><input aria-label="Link" id="url" readonly><button class="secondary" id="saveQR">Save QR code</button><button class="secondary" id="copy">Copy link</button></dialog>
 <section id="workspace" hidden>
 <details id="uploadTools"><summary>Add photos</summary>
 <form id="add" hidden>
 
-<label class="consent"><input type="checkbox" required>All pictured adults agree to private cloud storage, host review, face matching and sharing with selected guests, including delivery through Linq.</label>
+<label class="consent"><input type="checkbox" required>All pictured adults agree to private storage, face matching, full album access for anyone with the guest link and photo delivery through Linq.</label>
 <label class="pick"><input type="file" accept="image/jpeg,image/png,image/webp" multiple required id="files"><span><b id="filename">Select photos</b><small>JPG, PNG or WebP · 500 per event</small></span><strong>+</strong></label>
 <p>Your browser indexes each photo once. Private Vercel storage holds the resized photos and encrypted face measurements.</p>
 <button class="cta">Upload photos <span>↑</span></button>
@@ -57,9 +68,7 @@
 <div id="queue"><div class="row"><h2>Guest requests</h2><button class="text" id="refresh">Refresh</button></div>
 <small id="progress" role="status"></small><div id="requests"></div></div>
 <details id="settings"><summary>Event settings</summary>
-<p>Keep the organiser code and this page's address private. Either gives full access.</p>
-<button class="secondary" id="saveCode">Download organiser code</button>
-<input type="text" readonly hidden id="privateCode" aria-label="Private organiser code">
+<p>Revoking links removes guest requests and disables all previous links. Your organiser code still works.</p>
 <p><a href="/accuracy.html" target="_blank" rel="noopener">Check match accuracy locally ↗</a></p>
 <label class="pick"><input id="query" type="file" accept="image/jpeg,image/png,image/webp"><span><b>Suggest matches from a selfie</b><small>Use with the guest’s permission</small></span><strong>+</strong></label>
 <div id="compare" hidden>
@@ -69,11 +78,13 @@
 <div id="danger" hidden><button id="revoke">Revoke shared links</button> <button id="delete">Delete event</button></div>
 </details>
 </section>
+<div class="requestOptions">
 <section id="byText" hidden>
 <p id="smsHint" aria-live="polite"></p>
 <div class="textActions"><a id="sms" class="cta">Start by text ↗</a><button type="button" id="copyJoin" class="text">Copy JOIN message</button></div>
 <input id="joinFallback" aria-label="Private JOIN message" readonly hidden>
-<p id="retention">Adults only. Send JOIN, then follow the reply to send a selfie by iMessage or MMS. Linq receives the photo. FindMe processes it on the server and requests deletion from Linq. Your host can use encrypted face measurements for up to an hour. Linq may keep media until deletion. Delivered copies can remain on devices. Reply STOP or DELETE to withdraw.</p>
+<small id="sandboxNote" hidden>Texting is limited to the registered test phone. Everyone can use the browser.</small>
+<details id="retention"><summary>What happens to my selfie?</summary><p>Adults only. Linq receives your photo. FindMe processes it on the server and asks Linq to delete it. Your host can use encrypted face measurements for up to an hour. Linq may keep media until deletion. People can save delivered photos. Reply STOP or DELETE to withdraw.</p></details>
 </section>
 <details id="capture" hidden open><summary>Use a selfie in this browser</summary>
 <form id="request" hidden>
@@ -91,6 +102,7 @@
 <button class="cta">Request my photos <span>→</span></button>
 </form>
 </details>
+</div>
 <section id="guest" hidden>
 <p>Save this private address to check back. Anyone with the link can see your approved photos.</p>
 <button class="secondary" id="check">Check for photos</button>
@@ -111,4 +123,9 @@
 <p id="expiry"></p>
 </section>
 </main>
+<dialog id="lightbox" aria-label="Photo preview">
+<div class="row"><span id="photoPosition"></span><button id="closePhoto" aria-label="Close photo">×</button></div>
+<img id="fullPhoto" alt="">
+<div class="row"><button id="backPhoto" aria-label="Previous photo">←</button><a download id="savePhoto">Save photo ↓</a><button id="nextPhoto" aria-label="Next photo">→</button></div>
+</dialog>
 </body></html>
