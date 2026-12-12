@@ -6,6 +6,8 @@ import {linqClient} from '../lib/linq/client.js'
 import {digest, encryptedStore, update} from '../lib/linq/store.js'
 import {createLinqRuntime, drainAll} from '../lib/linq/runtime.js'
 import {createEventStore} from '../lib/event-store.js'
+import {drainEventFiles} from '../lib/event-cleanup.js'
+import {createHostKeys, seal} from '../web/private-search.js'
 import {enqueueMessage, inboxPath, openMessage, purgeInbox, readMessage, scrubMessage} from '../lib/linq/inbox.js'
 import {guestBridge} from '../lib/guest-bridge.js'
 import {events} from '../lib/events.js'
@@ -352,6 +354,17 @@ async function integration() {
     assert.equal(await send(join), 'sent')
     assert.equal(await send('MANUAL'), 'sent')
   }
+  const withSearch = async () => {
+    await service({...host, action: 'invite', keys: await createHostKeys(host)})
+    assert.equal(await send(join), 'sent')
+    const url = new URL([...f.sent.values()][0].match(/https:\/\/\S+/)[0])
+    const access = Object.fromEntries(new URLSearchParams(url.hash.slice(1)))
+    const {pub} = await service({...access, action: 'view'})
+    const search = await seal(host.event, pub, [Array(128).fill(0.02)])
+    const guest = await service({...access, action: 'request', label: 'Synthetic', consent: true, search})
+    const ref = host.event + '/' + (await info()).requests[0].ref
+    return {guest, ref}
+  }
   const failWrite = prefix => {
     const put = f.storage.put
     f.storage.put = async (path, ...args) => {
@@ -361,7 +374,7 @@ async function integration() {
     }
   }
   const drain = async limit => assert.equal((await drainAll(runtime, limit)).failed, 0)
-  return {...f, service, host, invite, inviteUrl, join, manual, view, info, session, queue, consume,
+  return {...f, service, host, invite, inviteUrl, join, manual, withSearch, view, info, session, queue, consume,
     send, upload, galleries, restart, failWrite, drain}
 }
 
@@ -635,4 +648,166 @@ test('ALERTS OFF cancels a pending late gallery before recovery', async () => {
   await f.send('ALERTS ON')
   await f.drain()
   assert.equal(f.galleries().length, 1)
+})
+
+test('failed file deletion keeps a durable cleanup reference after access is removed', async () => {
+  for (const action of ['withdraw', 'approve', 'dismiss', 'revoke', 'delete']) {
+    const f = await integration()
+    const {guest, ref} = await f.withSearch()
+    const approval = await f.upload()
+    const remove = f.storage.del
+    f.storage.del = async paths => {
+      if (![paths].flat().includes(ref)) return remove(paths)
+      f.storage.del = remove
+      if (action === 'approve') return // A successful response alone does not prove removal.
+      throw new Error('simulated removal failure')
+    }
+    const request = action === 'withdraw' ? {...guest, action} : {...approval, action}
+    const result = await f.service(request)
+    assert.equal(result.cleanupPending, true, action)
+    assert.ok(f.storage.records.has(ref))
+    assert.ok((await f.info()).cleanup.files.includes(ref.split('/')[1]))
+    await assert.rejects(f.service({...f.host, action: 'search', id: approval.id}))
+    if (action !== 'approve') await assert.rejects(f.service({...guest, action: 'view'}))
+    if (action === 'delete') {
+      await assert.rejects(f.view())
+      assert.deepEqual(Object.keys(await f.info()).sort(), ['cleanup', 'deleted'])
+    }
+    f.restart()
+    await f.drain(1)
+    await f.drain(1)
+    assert.ok(!f.storage.records.has(ref), action)
+    if (action === 'delete') {
+      assert.ok(!f.storage.records.has(f.host.event + '/info'))
+      assert.ok(!f.storage.records.has(f.host.event + '/' + approval.photos[0]))
+    } else {
+      assert.ok(!(await f.info()).cleanup)
+      assert.ok(f.storage.records.has(f.host.event + '/' + approval.photos[0]))
+    }
+    assert.equal(f.galleries().length, action === 'approve' ? 1 : 0)
+  }
+})
+
+test('a failed first revocation write survives request removal and even full event deletion', async () => {
+  for (const action of ['withdraw', 'dismiss', 'revoke', 'delete']) {
+    const f = await integration()
+    const {guest} = await f.withSearch()
+    const id = (await f.view()).requests[0].id
+    await f.send('ALERTS ON')
+    const queued = await f.queue('private command')
+    f.failWrite('linq/state/dispatch/')
+    const result = await f.service(action === 'withdraw' ? {...guest, action} : {...f.host, action, id})
+    assert.equal(result.cleanupPending, true)
+    assert.equal((await f.info()).cleanup.revocations.length, 1)
+    await assert.rejects(f.service({...guest, action: 'view'}))
+    if (action === 'revoke') await f.service({...f.host, action: 'revoke'})
+    f.restart()
+    await f.drain(1)
+    const session = await f.session()
+    assert.equal(session.alerts, false, action)
+    assert.equal(session.blocked, true)
+    assert.equal(session.grant, undefined)
+    assert.equal(await f.consume(queued), 'duplicate')
+    if (action === 'delete') assert.ok(!f.storage.records.has(f.host.event + '/info'))
+    else assert.ok(!(await f.info()).cleanup)
+  }
+})
+
+test('files-only recovery cannot acknowledge a failed Linq revocation', async () => {
+  const f = await integration()
+  const {guest, ref} = await f.withSearch()
+  const remove = f.storage.del
+  f.storage.del = async () => { throw new Error('simulated removal failure') }
+  f.failWrite('linq/state/dispatch/')
+  await f.service({...guest, action: 'withdraw'})
+  f.storage.del = remove
+  const posts = f.calls.posts
+  const result = await drainEventFiles(createEventStore(f.storage), f.storage.list)
+  assert.deepEqual(result, {processed: 1, failed: 0})
+  assert.equal(f.storage.records.has(ref), false)
+  assert.equal((await f.info()).cleanup.revocations.length, 1)
+  assert.equal(f.calls.posts, posts)
+  await f.drain()
+  assert.equal((await f.session()).blocked, true)
+})
+
+test('older alert preferences cannot override newer ones and OFF wins a tie', async () => {
+  for (const [old, current, gap] of [['ON','OFF',1], ['ON','OFF',0], ['OFF','ON',1]]) {
+    const f = await integration()
+    await f.manual()
+    f.tick()
+    const delayed = await f.queue('ALERTS ' + old)
+    f.tick(gap)
+    await f.consume(await f.queue('ALERTS ' + current))
+    f.restart()
+    assert.equal(await f.consume(delayed), 'cancelled')
+    assert.equal((await f.session()).alerts, current === 'ON')
+    await f.service(await f.upload())
+    await f.service(await f.upload())
+    assert.equal(f.galleries().length, current === 'ON' ? 2 : 1)
+  }
+})
+
+test('a delayed opt-in cannot transfer to a new JOIN or revive earlier late releases', async () => {
+  const f = await integration()
+  await f.manual()
+  await f.send('STOP')
+  f.tick()
+  const stale = await f.queue('ALERTS ON')
+  await f.manual()
+  assert.equal(await f.consume(stale), 'cancelled')
+  assert.equal((await f.session()).alerts, false)
+  await f.service(await f.upload())
+  f.failWrite('linq/state/dispatch/')
+  await f.service(await f.upload())
+  await f.send('ALERTS ON')
+  await f.drain()
+  assert.equal(f.galleries().length, 1)
+  await f.service(await f.upload())
+  assert.equal(f.galleries().length, 2)
+})
+
+test('a newer JOIN remains queued across delayed DELETE and host revocation recovery', async () => {
+  for (const kind of ['delete', 'dismiss']) {
+    const f = await integration()
+    await f.manual()
+    const old = await f.queue('private command')
+    f.tick()
+    const deletion = await f.queue('DELETE')
+    if (kind === 'dismiss') {
+      f.failWrite('linq/state/dispatch/')
+      await f.service({...f.host, action: 'dismiss', id: (await f.view()).requests[0].id})
+    }
+    f.tick(1000)
+    const join = await f.queue(f.join)
+    f.tick(1000)
+    if (kind === 'delete') assert.equal(await f.consume(deletion), 'deleted')
+    else await f.drain()
+    assert.equal(await f.consume(old), 'duplicate')
+    assert.equal(await f.consume(join), 'sent')
+    assert.equal((await f.session()).alerts, false)
+  }
+})
+
+test('expired linked galleries require explicit verified renewal without a new notification', async () => {
+  const f = await integration()
+  await f.manual()
+  const approval = await f.upload()
+  await f.service(approval)
+  const old = (await f.info()).requests[0].release
+  f.tick(3600001)
+  const request = (await f.view()).requests[0]
+  assert.equal(request.shared, false)
+  assert.deepEqual(request.renewalPhotos, approval.photos)
+  await assert.rejects(f.service(approval), {status: 409})
+  await assert.rejects(f.service({...approval, verified: false, renew: true}), {status: 400})
+  const {renewal} = await f.service({...approval, renew: true})
+  assert.ok(renewal.expires > f.now())
+  assert.notEqual(renewal.secret, old.secret)
+  assert.deepEqual((await f.service({...renewal, action: 'view'})).photos, approval.photos)
+  await assert.rejects(f.service({...renewal, secret: old.secret, action: 'view'}))
+  await f.drain()
+  assert.equal(f.galleries().length, 1)
+  await f.send('STOP')
+  await assert.rejects(f.service({...approval, renew: true}))
 })

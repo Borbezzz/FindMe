@@ -19,6 +19,8 @@ Attachments receive a browser/manual-flow explanation. Their URLs, IDs, filename
 - AES-256-GCM encrypt sessions, claims, immutable reply plans and dispatch receipts; authenticate path and expiry. Paths contain keyed hashes. No plaintext contact handles are persisted. Conditional writes and expiring claims prevent stale owners overwriting current work.
 - Use `message.idempotency_key`, not an HTTP header. A lost response retries the original payload/key. Expired camera replies are cancelled rather than replaced under the same key. A's methods remain idempotent with B's operation IDs.
 - STOP and DELETE compare the signed command time with the current JOIN. DELETE can upgrade STOP for that session. The encrypted session records pending erasure before external work. Access stays blocked until the bridge confirms erasure and inbox and outbox cleanup finishes. The triggering delivery remains retryable through operation cleanup. A private drain can resume the same deletion after a restart.
+- Inbox cleanup uses the original deletion or revocation time, so a newer queued JOIN survives a retry. Alert preferences are ordered by command time within each grant. OFF wins a tie. A new opt-in applies only to new approvals.
+- Event changes save outstanding file IDs and revocations before cleanup starts. A deleted event keeps only those identifiers and revocation times until cleanup succeeds. Access ends immediately. The API returns `cleanupPending: true` if an immediate attempt fails.
 - State expires logically after 24 hours plus webhook skew. Blob TTL requests eventual cleanup: one day for inbox, two for state. This is not a physical deletion SLA or proof about backups. Cleanup failures remain retryable. Never log payloads, gallery links, contact handles, vectors or provider exceptions/SDK objects.
 - The pilot bounds each conversation to 256 retained operations. Safety commands bypass that limit. No event-to-event matching occurs.
 
@@ -33,9 +35,13 @@ import {notifyApproved, revoke} from '../lib/linq/preview.js'
 const request = events(store, hostCode, Date.now, {notifyApproved, revoke})
 ```
 
-`notifyApproved({eventId,grantId,approvalId,late})` persists a dispatch receipt before attempting delivery. `revoke({eventId,grantId})` queues cancellation and erasure. They return `queued` if processing fails after persistence. The event service saves the pending notification with the verified release and clears it conditionally after durable handoff or expiry. Retrying the same selection preserves the original release and its first or late classification. Only newly approved asset IDs trigger alerts. A verified host can explicitly renew an unchanged link with `renew: true` without a new-photo notification.
+`notifyApproved({eventId,grantId,approvalId,late})` persists a dispatch receipt before attempting delivery. `revoke({eventId,grantId,through})` queues cancellation and erasure with the original cutoff. They return `queued` if processing fails after persistence. The event service saves the pending notification with the verified release and clears it conditionally after durable handoff or expiry. Retrying the same selection preserves the original release and its first or late classification. Only newly approved asset IDs trigger alerts.
 
-`runtime.drain({cursor,limit})` resumes pending deletions, retries persisted dispatches with revocations first on each page, then scans event metadata for outstanding approvals. Pass its opaque cursor to the next call until exhausted. Run `node worker/drain.mjs` on a trusted preview runner for a full pass. It reports counts and exits nonzero on failure. Schedule or repeat it privately for outage recovery.
+To renew an expired linked gallery, select the request marked **Gallery expired**, review the preselected photos, verify the guest and choose **Renew gallery**. The host receives a new private link and QR code to share with that guest. Renewal sends no alert.
+
+`runtime.drain({cursor,limit})` resumes pending deletions, retries persisted dispatches with revocations first on each page, then scans event metadata for file cleanup, revocations and approvals. Pass its opaque cursor to the next call until exhausted. Run `node worker/drain.mjs` on a trusted preview runner for a full pass. It reports counts and exits nonzero on failure. Schedule or repeat it privately for outage recovery.
+
+For hosted albums without Linq, `node worker/drain.mjs --files-only` retries file cleanup using private Blob access. This mode never contacts Linq and leaves any pending revocations for the preview runner.
 
 ## Preview configuration
 
