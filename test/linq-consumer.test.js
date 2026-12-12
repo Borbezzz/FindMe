@@ -1110,3 +1110,40 @@ test('a complete JPEG reaches the real face model and a missing face gets a dist
     assert.equal((await f.call('view')).requests.length,0)
   }
 })
+
+test('a private chat gets one automatic reply with the organiser tab closed',async()=>{
+  const {matcher}=await import('../worker/host.mjs')
+  const {sealIndex}=await import('../web/photo-index.js')
+  for(const found of [true,false]){
+    const f=await directFixture({album:true})
+    const check=matcher(f.host,f.call)
+    await f.send('I AGREE Test Guest')
+    await f.consumer.processMessage(f.photo())
+    await check()
+    assert.equal(f.direct.length,0)
+    const [id]=(await f.call('view')).photos
+    await f.call('index',{id,index:await sealIndex(f.host,id,found?[f.query]:[])})
+    assert.equal((await check()).finished,true)
+    const count=f.sent.size
+    await check()
+    assert.equal(f.sent.size,count)
+    assert.equal(f.direct.length,found?1:0)
+    assert.match([...f.sent.values()].at(-1),found?/^FindMe matched 1 photo/:/^No matches found/)
+  }
+})
+
+test('a queued JOIN from an older deployment keeps its grant and drops stale host checks on retry',async()=>{
+  const f=setup()
+  const initial=f.message('JOIN '+f.invitation)
+  f.flags.failPost=true
+  await assert.rejects(f.make().processMessage(initial),/consumer_unavailable/)
+  const id=digest(f.key,'message',initial.chatId+'\0'+initial.messageId)
+  await update(f.store,'operation/'+id,op=>({...op,plan:{...op.plan,text:'Your host checks photos before sharing.'}}))
+  f.flags.failPost=false
+  assert.equal(await f.make().processMessage(initial),'sent')
+  assert.equal(await f.make().processMessage(initial),'duplicate')
+  assert.equal(f.calls.redeem,1)
+  assert.equal(f.sent.size,1)
+  assert.match([...f.sent.values()][0],/matching photos here automatically/)
+  checkMessageLinks(f.sent)
+})

@@ -1,6 +1,6 @@
 import {cutoff,distance} from './descriptor.js'
 export {cutoff}
-// Similarity is a suggestion. The host independently checks a guest's identity.
+// Similarity estimates a match. It cannot verify identity.
 export function matches(selfie,candidates){
   return candidates.some(face=>distance(selfie,face)<cutoff)
 }

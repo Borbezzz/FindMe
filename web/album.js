@@ -22,12 +22,12 @@ export function album(auth,api){
       version++
     }
   }
-  async function add(jpeg){
+  async function add(jpeg,moreFiles=false){
     const id=randomId()
     await ready()
     const values=await eventFaces(jpegUrl(jpeg))
     try{
-      await api('upload',{jpeg,id,index:await sealIndex(auth,id,values),consent:true})
+      await api('upload',{jpeg,id,moreFiles,index:await sealIndex(auth,id,values),consent:true})
       keep(id,values)
     }catch(error){wipe(values);throw error}
   }
@@ -85,7 +85,8 @@ export function album(auth,api){
       }catch{/* A withdrawn or expired request must never reuse an earlier result. */}
     }
   }
-  async function finishSearches({photos,requests}){
+  async function finishSearches({photos,requests,uploading}){
+    if(uploading)return false
     const pending=requests.filter(item=>item.albumSearch&&item.search)
     if(pending.length&&(!photos.length||photos.some(id=>!faces.has(id))))return false
     await scan(pending)

@@ -1,12 +1,24 @@
-# Descriptor worker and Luxor adapter
+# Matching on the organiser’s computer
+
+Keep the organiser page open during searches. To close the page after uploading, run [the local matcher](host.mjs) on the organiser’s computer. Use Node 22 or newer. Save the private organiser link or code in a file that only you can read. Keep it outside the repository.
+
+```sh
+node worker/host.mjs < "$HOME/organiser-code.txt"
+```
+
+This command connects to the production FindMe site for one event. It waits for the upload to finish, reads the encrypted index and compares new selfies in memory. It sends only photo IDs as results. It never fetches original pictures. Guests get matches or a no-match message in their browser or private chat. The event service rejects stale results and duplicate deliveries.
+
+Keep the computer awake and online. Press Ctrl+C to stop. The command stops when the event expires or is deleted. Use `--once` for one pass, which also sends any ready results.
+
+## Experimental descriptor worker and Luxor adapter
 
 `match.js` exports async `findCandidates({jobId,model,queries,assets})` and calls A's shared `web/descriptor.js`. Validate the agreed model, UUIDv4/48-hex random IDs, one or two finite 128-number query arrays, up to 30 asset records and up to 100 faces per asset. Duplicate asset IDs yield one best result. The shared scorer also rejects zero/implausible queries and ignores unusable candidate vectors. No normalization occurs.
 
-Model `findme-faceapi-128-v1` uses Euclidean distance strictly below 0.42. Two consistent references are averaged against the **same face**. Return unique `{id,distance}` records ascending by distance. Distances do not establish identity; host verification and approval remain mandatory.
+Model `findme-faceapi-128-v1` uses Euclidean distance strictly below 0.42. Two consistent references are averaged against the **same face**. Return unique `{id,distance}` records ascending by distance. A small distance cannot prove identity. The experimental sandbox cannot send photos.
 
 ## Server-only sandbox adapter
 
-`createLuxorMatcher()` returns `match(job,authorization)`. Authorization must come from a trusted event-scoped server verifier and contain `{jobId,eventId,grantId,assetIds,expiresAt,consent:true,adultsOnly:true}`. Check IDs/expiry before allocation. The authorization must attest separate sandbox permission from **every affected person**, including candidate group faces. Browser flags and host-only consent are insufficient. No public vector endpoint or transfer from the existing browser flow is introduced. Real-event comparisons remain in the host browser until authenticated consent and provider proof are available.
+`createLuxorMatcher()` returns `match(job,authorization)`. Authorization must come from a trusted event-scoped server verifier and contain `{jobId,eventId,grantId,assetIds,expiresAt,consent:true,adultsOnly:true}`. Check IDs/expiry before allocation. The authorization must attest separate sandbox permission from **every affected person**, including candidate group faces. Browser flags and host-only consent are insufficient. No public vector endpoint or transfer from the existing browser flow is introduced. Real-event comparisons remain on the organiser’s computer until authenticated consent and provider proof are available.
 
 Install the pinned server-only SDK with `npm ci --prefix worker` (`@luxorai/sandbox` 1.12.0). The adapter creates a fresh 1-vCPU/512-MiB session with inbound/outbound networking, tailnet, default storage mounts, persistent volumes, OpenCode and sticky lifetime disabled. It writes only worker/scorer source. Descriptors travel over stdin, never shell arguments, environment, payload files or raw-image uploads. No credential is passed to the guest. Validate results against authorized asset IDs and scoring constraints.
 

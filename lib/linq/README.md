@@ -4,17 +4,17 @@ The [Linq endpoint](../../api/linq.js) connects one private chat to a guest requ
 
 ## Guest flow
 
-**Join.** Send the prepared `JOIN <event.secret>` message from the host invitation. FindMe links the verified sender and private chat to one event. The reply explains who sees the selfie, how to consent and how to withdraw. The selfie window lasts up to ten minutes. Replies contain no web links.
+**Join.** Send the prepared `JOIN <event.secret>` message from the host invitation. FindMe links the verified sender and private chat to one event. The reply explains who sees the selfie, how to consent and how to withdraw. The selfie window lasts up to ten minutes. The welcome message links to the terms. Photos arrive as attachments.
 
 **Selfie in Messages.** Send `I AGREE` and your first and last name in one text, for example `I AGREE Alex Smith`. Wait for FindMe to ask for a selfie. Only then send one JPEG or PNG without a caption by iMessage or MMS. The [consumer](direct.js) checks the grant, consent, message order and private chat before fetching the attachment. The [attachment client](attachments.js) reads at most 10 MiB from the Linq CDN. The [server](face.js) measures one face, encrypts the measurements for the organiser and requests deletion of the Linq attachment. Linq may retain it until deletion.
 
 **Browser option.** Use the organiser’s invitation separately to measure one or two selfies on your device. Only the encrypted measurements go to FindMe.
 
-**Delivery.** The organiser keeps the event open, verifies the guest and selects photos to share. The [bridge](../guest-bridge.js) checks the event, grant and approval before each delivery. Chat replies attach up to three photos. Reply `MORE 2` for the second batch and follow the prompts for later batches. Linq can fetch the approved JPEGs for ten minutes after approval. A separate single-photo test allows automatic release for a matching request from one designated phone. A guest cannot enable this option.
+**Delivery.** The organiser’s browser or [local matcher](../../worker/README.md) searches the complete index automatically. The [bridge](../guest-bridge.js) checks the event, grant and release before each delivery. FindMe sends up to three photos or a no-match message. Reply `MORE 2` for the next batch. The media links expire ten minutes after the first release.
 
-`ALERTS ON` opts into later approved releases for this event. Alerts default to off. `ALERTS OFF` disables them. `STOP` (also UNSUBSCRIBE, CANCEL, END or QUIT) stops replies, closes linked access and removes the search. A new JOIN is required afterwards. `DELETE` also removes the request and grant and clears associated inbox and outbox records. STOP and DELETE take precedence over attachments and other text. FindMe sends no reply after STOP. The provider may acknowledge it independently.
+`ALERTS ON` opts into later releases for this event. Alerts default to off. `ALERTS OFF` disables them. `STOP` (also UNSUBSCRIBE, CANCEL, END or QUIT) stops replies, closes linked access and removes the search. A new JOIN is required afterwards. `DELETE` also removes the request and grant and clears associated inbox and outbox records. STOP and DELETE take precedence over attachments and other text. FindMe sends no reply after STOP. The provider may acknowledge it independently.
 
-FindMe skips downloads for unsolicited attachments and sends consent instructions. FindMe ignores groups and outbound messages. Before each send it checks the chat still has the same single recipient. It also rechecks cancellation and host approval. STOP cannot recall a message Linq has already accepted. DELETE cannot remove saved copies or provider messages.
+FindMe skips downloads for unsolicited attachments and sends consent instructions. FindMe ignores groups and outbound messages. Before each send it checks the chat still has the same single recipient. It also rechecks cancellation and release validity. STOP cannot recall a message Linq has already accepted. DELETE cannot remove saved copies or provider messages.
 
 ## Durability and privacy
 
@@ -23,7 +23,7 @@ FindMe skips downloads for unsolicited attachments and sends consent instruction
 - AES-256-GCM encrypt sessions, claims, immutable reply plans and dispatch receipts; authenticate path and expiry. Paths contain keyed hashes. No plaintext contact handles are persisted. Conditional writes and expiring claims prevent stale owners overwriting current work.
 - Set `message.idempotency_key` in the request body. After a lost response, retry with the original payload and key. Cancel expired selfie prompts. The event service uses the same operation ID across retries.
 - STOP and DELETE compare the signed command time with the current JOIN. DELETE can upgrade STOP for that session. The encrypted session records pending erasure before external work. Access stays blocked until the bridge confirms erasure and inbox and outbox cleanup finishes. The triggering delivery remains retryable through operation cleanup. A private drain can resume the same deletion after a restart.
-- Inbox cleanup uses the original deletion or revocation time, so a newer queued JOIN survives a retry. Alert preferences are ordered by command time within each grant. OFF wins a tie. A new opt-in applies only to new approvals.
+- Inbox cleanup uses the original deletion or revocation time, so a newer queued JOIN survives a retry. Alert preferences are ordered by command time within each grant. OFF wins a tie. A new opt-in applies only to new releases.
 - Event changes save outstanding file IDs and revocations before cleanup starts. A deleted event keeps only those identifiers and revocation times until cleanup succeeds. Access ends immediately. The API returns `cleanupPending: true` if an immediate attempt fails.
 - State expires logically after 24 hours plus webhook skew. Blob TTL requests eventual cleanup: one day for inbox, two for state. This is not a physical deletion SLA or proof about backups. Cleanup failures remain retryable. Never log payloads, gallery links, contact handles, vectors or provider exceptions/SDK objects.
 - The pilot bounds each conversation to 256 retained operations. Safety commands bypass that limit. No event-to-event matching occurs.
@@ -41,9 +41,9 @@ const request = events(store, hostCode, Date.now, {notifyApproved, revoke})
 
 `notifyApproved({eventId,grantId,approvalId,late})` persists a dispatch receipt before attempting delivery. `revoke({eventId,grantId,through})` queues cancellation and erasure with the original cutoff. They return `queued` if processing fails after persistence. The event service saves the pending notification with the verified release and clears it conditionally after durable handoff or expiry. Retrying the same selection preserves the original release and its first or late classification. Only newly approved asset IDs trigger alerts.
 
-To renew an expired linked gallery, select the request marked **Gallery expired**, review the preselected photos, verify the guest and choose **Renew gallery**. The host receives a new private link and QR code to share with that guest. Renewal sends no alert.
+To search again after a completed chat delivery, reply `DELETE`, then send the invitation’s `JOIN` message again.
 
-`runtime.drain({cursor,limit})` resumes pending deletions, retries persisted dispatches with revocations first on each page, then scans event metadata for file cleanup, revocations and approvals. Pass its opaque cursor to the next call until exhausted. Run `node worker/drain.mjs` on a trusted server runner for a full pass. It reports counts and exits nonzero on failure. Schedule or repeat it privately for outage recovery.
+`runtime.drain({cursor,limit})` resumes pending deletions, retries persisted dispatches with revocations first on each page, then scans event metadata for file cleanup, revocations and releases. Pass its opaque cursor to the next call until exhausted. Run `node worker/drain.mjs` on a trusted server runner for a full pass. It reports counts and exits nonzero on failure. Schedule or repeat it privately for outage recovery.
 
 For hosted albums without Linq, `node worker/drain.mjs --files-only` retries file cleanup using private Blob access. This mode never contacts Linq and leaves any pending revocations for the server runner.
 
@@ -71,9 +71,9 @@ Subscribe to `message.received` at `https://<host>/api/linq?version=2026-02-03`.
 
 ## Verification and remaining evidence
 
-Run `npm test` and `npm run build`. Tests cover the actual signed handler, crypto, conditional writes, concurrent callbacks, lost responses, same-face scoring, group/recipient changes, cancellation races, deletion retries and expiry. The integration test creates a synthetic event, joins through the real bridge, submits a synthetic encrypted search, approves a gallery, opts into a late release, stops, rejoins and deletes. The test uses simulated storage and messaging. It needs no photos or phones.
+Run `npm test` and `npm run build`. Tests cover the actual signed handler, crypto, conditional writes, concurrent callbacks, lost responses, same-face scoring, group/recipient changes, cancellation races, deletion retries and expiry. The integration test creates a synthetic event, joins through the real bridge, submits a synthetic encrypted search, returns matches automatically, opts into a late release, stops, rejoins and deletes. The test uses simulated storage and messaging. It needs no photos or phones.
 
-Before a closed preview pilot, confirm sponsor access and the actual UK number/device/protocol path. Test JOIN, consent, an unsolicited image, one authorised selfie, approval, photo delivery, late opt-in, STOP/DELETE and retries on real devices. Record only random references, counts, timing and coarse outcomes. A valid +44 number or mocked iMessage response is not evidence of successful UK texting. No UK delivery capability is verified here.
+Before a closed preview pilot, confirm sponsor access and the actual UK number/device/protocol path. Test JOIN, consent, an unsolicited image, one authorised selfie, automatic delivery, late opt-in, STOP/DELETE and retries on real devices. Record only random references, counts, timing and coarse outcomes. A valid +44 number or mocked iMessage response is not evidence of successful UK texting. No UK delivery capability is verified here.
 
 See [worker/README.md](../../worker/README.md) for sandbox consent, configuration, model review and synthetic execution. The deployed app uses a separate [Luxor task](../shot-groups.js) to group similar shots. Linq sends inbound messages to the production URL. The sandbox can still limit delivery. Check the line and subscription in the Linq dashboard.
 

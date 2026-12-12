@@ -206,7 +206,7 @@ async function view(snapshot){
         event.noMatch?'No matches found. Go back and try a clearer selfie.':
         event.until||expired?'This search has ended. Use your invitation to try again.':'Looking for your photos…'
       el('guestNote').textContent=event.photos.length?'Anyone with this private link can see these photos.':
-        'Your results will appear here when the organiser’s browser finishes matching.'
+        'Your photos will appear here automatically when the search finishes.'
       el('guestNote').hidden=!!(event.noMatch||expired||event.until&&!event.photos.length)
       el('check').hidden=!!(event.until||expired)
       el('withdraw').textContent=event.until?'Delete search results':'Cancel search'
@@ -326,7 +326,7 @@ action('add',async e=>{
   try{
     showIndexProgress(0,files.length)
     for(const file of files){
-      await library.add(await convert(file))
+      await library.add(await convert(file),n+1<files.length)
       n++
       showIndexProgress(n,files.length)
     }
@@ -407,15 +407,20 @@ function showMatches(hits){
   el('grid').scrollTop=0
   tell(hits.length?hits.length+' possible matches.':'No close matches.')
 }
-function fingerprint(data){return JSON.stringify([data.photos,data.indexed,data.requests])}
+function fingerprint(data){return JSON.stringify([data.photos,data.indexed,data.requests,data.uploading])}
 async function refreshRequests(data){
   const progress=el('progress')
   try{
+    if(data.uploading){
+      progress.textContent='Matching starts when the upload finishes.'
+      version=fingerprint(data)
+      return
+    }
     const searching=data.requests.some(item=>item.search)
     progress.textContent=searching?'Matching selfies…':''
     await library.load(data,showIndexProgress,{readSaved:searching})
     const retry=data.photos.length>0&&!await library.finishSearches(data)
-    progress.textContent=retry?'Retrying a search…':data.photos.length?data.photos.length+' indexed · Listening for selfies':
+    progress.textContent=retry?'Retrying a search…':data.photos.length?data.photos.length+' indexed · Keep this page open for automatic matching':
       searching?'Matching starts when you add photos.':''
     version=retry?null:fingerprint(data)
   }catch{
@@ -541,7 +546,7 @@ function watchRequest(){
         clearInterval(timer)
         location.reload()
       }else if(Date.now()-start>15000){
-        tell('Still waiting. The organiser needs to keep the event page open for matching.')
+        tell('Still waiting for the album. This page will update automatically.')
       }
     }catch(err){
       clearInterval(timer)
