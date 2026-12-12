@@ -89,10 +89,16 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 #guestPreview button{margin:8px 10px 0 0}
 #guestPreview #matchNote{color:var(--glow);margin-top:6px}
 #byText{display:grid;justify-items:start;gap:10px;margin:0 0 24px}
-#byText .secondary{display:inline-flex;align-items:center;min-height:44px;margin:0}
-#byText .textActions{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
-#request #copyJoin{min-height:44px;margin:0}
-#smsHint{margin:0;line-height:1.45}
+#byText h2{font-size:clamp(26px,2.4vw,32px)}
+.textSteps{display:grid;gap:14px;list-style:none;margin:4px 0;padding:0;line-height:1.4}
+.textSteps li{display:grid;grid-template-columns:3.2rem minmax(0,1fr);gap:10px}
+.textSteps .stepLabel{color:var(--glow);font-size:14px;font-weight:550;line-height:1.6}
+.textSteps li:first-child .stepLabel{align-self:center}
+.textSteps li>div{min-width:0}
+#smsNumber{white-space:nowrap;font-weight:600}
+#byText #copyJoin{min-height:44px;font-weight:550}
+#byText #sms{width:fit-content;min-height:46px;padding:12px 23px;font-size:16px;gap:10px}
+#joinFallback{margin:0 0 6px}
 #request .text{margin:12px 0}
 #second p{font-size:14px}
 #report h3{font-family:Newsreader,Georgia,serif;letter-spacing:-.045em;margin:24px 0 8px}
@@ -207,8 +213,6 @@ html:has(.event){scrollbar-gutter:stable}
 #settings #danger{margin-top:16px}
 #capture.solo{border:0;padding:0}
 #capture.solo summary{display:none}
-#byText .textActions{width:100%;gap:16px}
-#byText #sms{display:flex;gap:10px}
 #byText #retention{font-size:14px;color:var(--soft)}
 #retention summary{cursor:pointer}
 #retention p{font-size:14px;margin:8px 0 0}
@@ -239,9 +243,6 @@ html:has(.event){scrollbar-gutter:stable}
 .browsing main{display:block;padding-top:clamp(36px,6svh,82px)}
 .browsing .intro{max-width:none;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:0 7%;margin:0 0 32px}
 .browsing #byText{margin-bottom:14px;gap:10px}
-.browsing #byText .textActions{gap:6px 20px}
-.browsing #sms{width:auto;min-height:46px;padding:12px 23px;font-size:16px}
-.browsing #byText #smsHint{font-size:17px;color:var(--paper);line-height:1.45}
 .browsing #capture{padding:0}
 .browsing #capture summary{font-size:15px}
 .browsing #panel{background:transparent;backdrop-filter:none;padding:0;border:0}
@@ -274,7 +275,6 @@ body:has(dialog[open]){overflow:hidden}
   .organising #title,.browsing #title{font-size:clamp(39px,10.5vw,55px);margin:14px 0 6px}
   .organising .lead{font-size:15px;margin:12px 0 18px}
   .browsing .intro{margin-bottom:26px}
-  .browsing #byText #smsHint{font-size:16px}
   .browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
   .hostActions{gap:8px}
   .hostActions button{min-height:48px;font-size:14px}
@@ -289,8 +289,7 @@ body:has(dialog[open]){overflow:hidden}
   .privateAccess{flex-wrap:wrap}
   .privateAccess .secondary{width:100%}
   .privateAccess small{max-width:none}
-  .browsing #byText .textActions{gap:6px 14px}
-  .browsing #sms{font-size:15px;padding-inline:16px}
+  #byText #sms{font-size:15px;padding-inline:16px}
 }
 @media(max-width:355px){
   .hostActions{grid-template-columns:1fr}

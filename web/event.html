@@ -79,9 +79,21 @@
 </section>
 <div class="requestOptions">
 <section id="byText" hidden>
-<p id="smsHint" aria-live="polite"></p>
-<div class="textActions"><a id="sms" class="cta upRight">Start by text</a><button type="button" id="copyJoin" class="text copyAction" aria-live="polite"><span>Copy JOIN message</span><span class="success">✓ Copied</span></button></div>
-<input id="joinFallback" aria-label="Private JOIN message" readonly hidden>
+<h2>Find your photos by text</h2>
+<ol class="textSteps" role="list">
+  <li><span class="stepLabel">Step 1</span><a id="sms" class="cta upRight">Start by text</a></li>
+  <li><span class="stepLabel">Step 2</span><div>
+    Send the JOIN message to <bdi id="smsNumber"></bdi>.
+    <small>If the draft is blank, copy the message and paste it into the chat.</small>
+    <button type="button" id="copyJoin" class="text copyAction" aria-live="polite"><span>Copy JOIN message</span><span class="success">✓ Copied</span></button>
+    <input id="joinFallback" aria-label="Private JOIN message" readonly hidden>
+    <small id="smsHint" role="status"></small>
+  </div></li>
+  <li><span class="stepLabel">Step 3</span><div>
+    If you agree, reply <b>I AGREE</b> followed by your name.
+    <small>Wait for confirmation, then send one selfie by iMessage or MMS without a caption.</small>
+  </div></li>
+</ol>
 <small id="sandboxNote" hidden>Texting is limited to the registered test phone. Everyone can use the browser.</small>
 <details id="retention"><summary>What happens to my selfie?</summary><p>Adults only. Linq receives your photo. FindMe processes it on the server and asks Linq to delete it. Your host can use encrypted face measurements for up to an hour. Linq may keep media until deletion. People can save delivered photos. Reply STOP or DELETE to withdraw.</p></details>
 </section>

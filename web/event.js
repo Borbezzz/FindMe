@@ -154,24 +154,25 @@ async function view(snapshot){
     if(event.line){
       const {join,href}=composeMessage({line:event.line,joinSecret:event.joinSecret,event:auth.event,secret:auth.secret},navigator)
       const textInvite=auth.sms===event.line&&!browsing
-      const hint='Text '+event.line+' to find your photos. Send the prepared JOIN message, then follow the reply to send a selfie by iMessage or MMS.'
+      el('smsNumber').textContent=event.line
       el('sms').href=href
       if(textInvite){
-        el('description').textContent='If Messages opens with an empty draft, copy the JOIN message below and paste it into the chat.'
+        el('description').textContent=''
         el('sms').textContent='Open Messages'
       }
-      el('smsHint').textContent=hint
       el('sandboxNote').hidden=!event.sandbox
       el('copyJoin').onclick=async()=>{
         try{
           await navigator.clipboard.writeText(join)
+          el('joinFallback').hidden=true
+          el('smsHint').textContent=''
           copied(el('copyJoin'))
         }catch{
           const field=el('joinFallback')
           field.value=join
           field.hidden=false
           field.select()
-          el('smsHint').textContent='Copy the selected text. '+hint
+          el('smsHint').textContent='Copy the selected text and paste it into Messages.'
         }
       }
       reveal('byText')
