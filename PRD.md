@@ -8,9 +8,11 @@
 
 ## Current pilot
 
+[Private search plan, model decision and worker contract](docs/private-search.md)
+
 - [On-device finder](https://findme-shipmas.vercel.app/) supports folder selection, progressive results, short video timestamps and early stopping. No local photo upload is required.
 - [Host page](https://findme-shipmas.vercel.app/event.html) uses a host code. It supports upload links, QR invitations, optional selfie requests, manual review, approval, ZIP downloads, withdrawal and revocation.
-- Messaging and sandbox work remain with B. No external service should receive selfies until consent, access and retention checks pass.
+- Messaging and sandbox work remain with B. Selfies stay on the guest device. No sponsor receives measurements in the current pilot.
 
 ## Who needs this
 
@@ -18,7 +20,7 @@
 |---|---|---|
 | Event organiser | Collect media without publishing an open album | Creates one event, controls contributions, approves access and can erase it |
 | Guest with a camera | Get useful photos to people they may not know | Uploads once with permission, sees progress and can flag mistakes |
-| Guest in a photo | Find their own appearances, including late uploads | Sends one selfie after joining and gets a private set of likely matches |
+| Guest in a photo | Find their own appearances, including late uploads | Uses a selfie locally after joining and gets a private set of likely matches |
 | Guest declining recognition | Get pictures without providing a face sample | Can ask the host for manual sharing |
 
 Start with a small, closed event of consenting adults. Keep the public finder empty until a guest selects photos. Keep editing, reels, face search across events, naming strangers, public album browsing and commerce outside scope.
@@ -27,7 +29,7 @@ Start with a small, closed event of consenting adults. Keep the public finder em
 
 1. **Local proof** — Choose an approved album and selfie. Confirm only expected photos appear. Clear everything with Start over.
 2. **Host and contributors** — A creates a closed event, private storage and separate upload invitations. An invite can contribute without seeing other uploads. The host reviews the album and selects photos to share. A time-limited gallery opens on another device.
-3. **One Text Away** — B receives an event invitation and selfie through Linq. A verifies the invitation. B finds candidates with Luxor. The host approves the delivery. The guest receives only their approved matches.
+3. **One Text Away** — B receives JOIN through Linq and replies with a private browser invite. A verifies the invitation. Matching runs in the host browser. A future Luxor option needs separate consent. The host approves the delivery. The guest receives only their approved matches.
 4. **Late photos** — Process new uploads once. Send only new approved matches to subscribed guests. A guest can stop updates or delete their search.
 5. **Video retrieval** — After photos work, sample short videos, merge adjacent matching frames, then return a timestamped link to the original. Never produce an edited movie.
 
@@ -37,11 +39,10 @@ Each side owns 10 estimated effort points. These estimates guide ownership, not 
 
 | A · @Borbezzz | Points | B · @Syanhlu | Points |
 |---|---:|---|---:|
-| Local matcher and accessible web flow | 2 | Linq number, verified inbound requests, deduplication | 2 |
-| Event creation, private access and upload invitations | 2 | Chat state, consent, selfie and fallback handling | 2 |
-| Private media, contributor intake and deletion | 2 | Luxor job, face comparison and candidate ranking | 3 |
-| Host review, selected gallery, expiry and download | 2 | Private replies, late arrivals, STOP and DELETE | 2 |
-| Vercel deployment, end-to-end tests and feedback fixes | 2 | Sponsor proof and messaging failure tests | 1 |
+| Capture, quality checks, optional second angle | 3 | Verified JOIN and private camera link, deduplication | 3 |
+| Encrypted measurements, expiry and revocation | 3 | Isolated vector comparison and redacted Luxor proof | 3 |
+| Local indexing, ranking and manual approval | 2 | Approved links, explicit late opt-in, STOP and DELETE | 2 |
+| Evaluation, integration and rollout | 2 | UK device tests, failures and model review | 2 |
 
 A owns `web/`, `api/event.js`, `lib/events.js`, deployment and the shared interfaces. B owns `api/linq.js`, `lib/linq/`, `worker/` and related tests. Branch from current main. Submit small pull requests. Coordinate contract changes on issue 1. Never commit participant data, provider secrets or raw payloads.
 
@@ -49,9 +50,9 @@ A owns `web/`, `api/event.js`, `lib/events.js`, deployment and the shared interf
 
 1. The host distributes a private guest invite. A separate contributor link accepts uploads only. A public event name grants no access.
 2. The guest opens a prepared message to the event number. They send JOIN and a short-lived invitation. Confirm event name, privacy terms and an option for manual help.
-3. Ask for consent before accepting a selfie. Accept one face. Reject zero, several, blurred or unreadable faces with a plain retry instruction.
+3. Ask for consent before processing a selfie locally. Accept one face. Reject zero, several, blurred or unreadable faces with a plain retry instruction.
 4. Verify entitlement separately from facial similarity. For the pilot, the host verifies the guest in person and checks selections. An uploaded picture alone cannot verify a guest.
-5. Reply with a match count and an expiring private gallery. If delivery supports text only, offer a secure upload link. Send no media to group chats.
+5. Reply with a match count and an expiring private gallery. If delivery supports text only, offer the private browser link. Send no media to group chats.
 6. On no results, offer another selfie or opt-in alerts. Explain when an event closes. Keep notifications off until requested.
 7. STOP cancels alerts immediately. DELETE cancels work, removes the query and revokes its links. Explain that copies already saved on a phone remain there.
 
@@ -63,14 +64,14 @@ Use server-side modules. Only Linq's verified callback reaches B's public endpoi
 |---|---|---|
 | A · redeemGuest | invitation, hashed sender ID, delivery ID | One event-scoped grant. A replay cannot reassign the guest |
 | A · listApproved | event ID, grant | Eligible asset IDs only. Exclude removed and unreviewed files |
-| A · readAsset | event ID, asset ID, grant | Bounded image bytes for the authorised job only |
-| B · findCandidates | job ID, selfie bytes, approved assets | Ranked asset IDs, model version and optional video time ranges. No raw face vectors in the response |
+| A · index photos | Private host session | Event descriptors stay in browser memory by default |
+| B · findCandidates | job ID, model, query and asset vectors with explicit permission | Ranked opaque asset IDs and distances only |
 | A · queueReview | grant, job ID, candidate IDs | Host review request. Never publish automatically |
 | A · issueGallery | host approval, grant, selected IDs | Revocable link to that subset only |
 | B · deliver | delivery ID, chat ID, gallery link and count | One private reply per approved batch |
 | A + B · erase | scoped grant or host request | Close access immediately. Retry physical deletion on failure |
 
-Use stable delivery IDs to deduplicate retries. Validate provider signatures against the original request bytes before parsing. Do not fetch arbitrary URLs supplied in chat. Verify attachment origin, type, size and decode limits. Return the same unavailable response for unknown and expired grants.
+Use stable delivery IDs to deduplicate retries. Validate provider signatures against the original request bytes before parsing. Never fetch attachments or accept selfies through messaging. Return the same unavailable response for unknown and expired grants.
 
 ## Storage and trust boundaries
 
@@ -101,7 +102,7 @@ Pilot targets are goals, not measured claims. Test ten consenting guests across 
 
 ## Evidence for the hackathon
 
-- **Linq** — Capture a real private incoming message, selfie, matching reply and second upload. Verify the actual UK device path. Record a fallback for unsupported attachments.
+- **Linq** — Capture a real private incoming message, camera link, approved gallery reply and second upload. Verify the actual UK device path. Record a fallback for unsupported attachments.
 - **Shelled AI** — Use it for a reviewed host feature or tests. Keep the resulting change and build evidence. Provide the required private three-line feedback directly to the organisers.
 - **Luxor** — Execute real work in a sandbox. Keep a redacted run reference and reproducible code or live proof. Check credit and billing terms before enabling paid processing.
 - **General** — Publish a usable public demo. Complete the two outgoing and two incoming feedback checks. Document one change based on that feedback. Separate peer testers from outside users. The builder handles final submission.

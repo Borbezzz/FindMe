@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Check match accuracy · FindMe</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css">
+<script type="module" src="/accuracy.js"></script>
+</head>
+<body class="event">
+<header><a class="brand" href="/"><img alt="" src="/mark.svg">FindMe</a><a href="/accuracy.html">Start over ↺</a></header>
+<main>
+<section class="intro">
+<div class="label"><i></i> On this device</div>
+<h1>Check match <em>accuracy.</em></h1>
+<p class="lead">Choose a selfie and two sets of event photos. Keep the selfie out of both sets. Nothing is uploaded.</p>
+<form id="measure">
+<div class="inputs">
+<label class="pick"><input type="file" id="refs" accept="image/jpeg,image/png,image/webp" multiple required><span><b>Selfies</b><small>One or two views of one person</small></span><strong>+</strong></label>
+<label class="pick"><input type="file" id="present" accept="image/jpeg,image/png,image/webp" multiple required><span><b>Photos with this person</b><small>Include groups and different angles</small></span><strong>+</strong></label>
+<label class="pick"><input type="file" id="absent" accept="image/jpeg,image/png,image/webp" multiple required><span><b>Photos without this person</b><small>Include other people at the same event</small></span><strong>+</strong></label>
+</div>
+<p>Use up to 30 event photos. Each file must be under 15 MB.</p>
+<label class="consent"><input type="checkbox" required>Everyone pictured is an adult and agreed to this test.</label>
+<button class="cta">Check matches <span>→</span></button>
+</form>
+<p id="status" role="status"></p>
+</section>
+<section id="panel" hidden>
+<h2>Results for this sample</h2>
+<div id="report"></div>
+<p>Precision tells you how many suggested photos were correct. Recall tells you how many real appearances we found.</p>
+<p>These numbers apply only to this selection. Repeat with different people, lighting and camera angles before drawing conclusions.</p>
+</section>
+</main>
+</body></html>

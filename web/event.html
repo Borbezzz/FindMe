@@ -22,6 +22,7 @@
 </form>
 <div id="host" hidden>
 <p>Keep this page’s address private. Save it to manage your event later.</p>
+<p><a href="/accuracy.html" target="_blank" rel="noopener">Check match accuracy locally ↗</a></p>
 <button class="secondary" id="guestLink">Invite guests</button>
 <button class="secondary" id="invite">Get upload link</button>
 <button class="secondary" id="refresh">Refresh</button>
@@ -30,10 +31,15 @@
 <form id="request" hidden>
 <label>Name the host will recognise<input id="label" required maxlength="60" autocomplete="given-name"></label>
 <label class="pick"><input type="file" id="face" accept="image/jpeg,image/png,image/webp"><b id="faceName">Add an optional selfie</b><strong>+</strong></label>
-<p>Leave this blank for manual selection. The host will see your name and any selfie you send.</p>
-<label class="consent" hidden id="agree"><input type="checkbox" id="permission">I’m an adult and agree to private storage and face matching by the host. FindMe requests deletion of my selfie after review or withdrawal.</label>
-<button type="button" class="text" hidden id="clearFace">Remove selfie</button>
-<p>Requests use private Vercel storage. Access ends when the event closes. Storage cleanup runs separately.</p>
+<p>Your selfie stays on this device. Leave it blank for manual selection.</p>
+<div id="second" hidden>
+<p>For another angle, add a second clear photo of yourself. Keep other people out of both photos.</p>
+<label class="pick"><input type="file" id="face2" accept="image/jpeg,image/png,image/webp"><b id="secondName">Add a second selfie</b><strong>+</strong></label>
+<button type="button" id="removeSecond" class="text" hidden>Remove second selfie</button>
+</div>
+<label class="consent" hidden id="agree"><input type="checkbox" id="permission">I’m an adult. I agree to send encrypted face measurements to this host for matching. They are sensitive and can identify me.</label>
+<button type="button" class="text" hidden id="clearFace">Remove all selfies</button>
+<p>The host sees your name. Matching access lasts up to one hour. Approval or withdrawal removes access and requests deletion from private Vercel storage.</p>
 <button class="cta">Request my photos <span>→</span></button>
 </form>
 <section id="guest" hidden>
@@ -54,11 +60,11 @@
 </section>
 <section id="panel" hidden>
 <div class="row"><h2 id="heading">Review photos</h2><span id="count"></span></div>
-<div id="guestPreview" hidden><img hidden alt="Requester selfie" id="reference"><div><p id="person"></p><button id="suggest" class="text">Suggest matches</button> <button id="dismiss" class="text">Remove request</button></div></div>
+<div id="guestPreview" hidden><div><p id="person"></p><p id="matchNote" role="status"></p><button id="suggest" class="text">Suggest matches</button> <button id="dismiss" class="text">Remove request</button></div></div>
 <div id="grid" class="grid"></div>
 <button hidden id="download" class="cta">Download all ↓</button>
 <section id="review" hidden>
-<p>Choose only photos this guest may see. Optional selfie matching suggests a selection on this device.</p>
+<p>Tap each photo to select it. Check the guest in person before you share. A suggested match can be wrong.</p>
 <label class="pick"><input id="query" type="file" accept="image/jpeg,image/png,image/webp"><span><b>Suggest matches from a selfie</b><small>Use with the guest’s permission</small></span><strong>+</strong></label>
 <button id="clear" class="secondary">Clear selection</button><button id="remove" class="secondary" disabled>Remove selected photos</button>
 <button id="share" class="cta" disabled>Share selection</button>

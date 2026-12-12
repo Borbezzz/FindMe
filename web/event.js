@@ -1,19 +1,21 @@
+import {convert} from './photo.js'
 import QRCode from 'qrcode'
 import {zipSync} from 'fflate'
-import {faces,matches,ready} from './match.js'
+import {eventFaces,referenceFace,ready} from './match.js'
+import {model,rank} from './descriptor.js'
+import {createHostKeys,openSearch,seal} from './private-search.js'
 const el=id=>document.getElementById(id)
 const tell=s=>el('status').textContent=s
 const reveal=(...ids)=>ids.forEach(id=>el(id).hidden=false)
 const auth=Object.fromEntries(new URLSearchParams(location.hash.slice(1)))
 const selected=new Set(),images=new Map()
 const link=({event,secret})=>location.origin+'/event.html#'+new URLSearchParams({event,secret})
-let busy=false,request=null,reference=null
+let busy=false,request=null,hostPublicKey
 function resetSelection(){
   request=null
   selected.clear()
-  if(reference)URL.revokeObjectURL(reference)
-  reference=null
-  el('reference').removeAttribute('src')
+  el('matchNote').textContent=''
+  resetRanking()
   el('guestPreview').hidden=true
   el('links').hidden=true
   for(const b of el('requests').querySelectorAll('button'))b.setAttribute('aria-pressed','false')
@@ -40,7 +42,7 @@ async function api(action,body={}){
   const res=await fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({event:auth.event,secret:auth.secret,action,...body})})
   if(!res.ok)throw new Error((await res.json().catch(()=>({}))).error||'Could not reach event storage.')
-  return ['photo','reference'].includes(action)?res.blob():res.json()
+  return action==='photo'?res.blob():res.json()
 }
 function displayLink(data,message){
   el('url').value=link(data)
@@ -69,9 +71,20 @@ async function view(){
     invite:'Request your photos from the host.',
     guest:event.photos.length?'Your host has shared these photos.':event.until?'Your selection is no longer available.':'Waiting for host review. This page checks for photos every 15 seconds for 10 minutes.',
     host:'Your private host page',upload:'Send photos to the host. This link only accepts uploads.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
-  if(event.role==='invite'){reveal('request');return}
+  if(event.role==='invite'){
+    hostPublicKey=event.pub
+    reveal('request')
+    if(!hostPublicKey||!crypto.subtle){
+      el('face').parentElement.hidden=true
+      tell('Manual requests only. Ask the host for a new invite to enable private matching.')
+    }
+    return
+  }
   if(event.role==='guest'){
     reveal('guest')
+    if(event.searchUntil)el('description').textContent+=event.searchUntil>Date.now()?
+      ' Matching access ends at '+new Date(event.searchUntil).toLocaleTimeString()+'.':
+      ' Matching expired. The host can still select photos manually.'
     if(!event.photos.length&&!event.until)watchRequest()
   }
   if(host){
@@ -87,7 +100,10 @@ async function view(){
   el('heading').textContent=host?'Review photos':'Your photos'
   el('count').textContent=event.photos.length+(event.photos.length===1?' photo':' photos')
   el('grid').replaceChildren()
-  for(const image of images.values())URL.revokeObjectURL(image.url)
+  for(const image of images.values()){
+    image.faces?.forEach(v=>v.fill(0))
+    URL.revokeObjectURL(image.url)
+  }
   images.clear()
   resetSelection()
   el('download').hidden=true
@@ -120,19 +136,6 @@ action('create',async e=>{
   enter(result)
 },'onsubmit')
 el('files').onchange=()=>el('filename').textContent=el('files').files.length+' selected'
-async function convert(file){
-  if(file.size>15*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('Choose JPG, PNG or WebP under 15 MB.')
-  const image=await createImageBitmap(file)
-  const ratio=Math.min(1,1800/Math.max(image.width,image.height))
-  const canvas=document.createElement('canvas')
-  canvas.width=image.width*ratio
-  canvas.height=image.height*ratio
-  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
-  image.close()
-  const jpeg=canvas.toDataURL('image/jpeg',.87).split(',')[1]
-  if(jpeg.length>4000000)throw new Error('Photo too large. Try a smaller file.')
-  return jpeg
-}
 action('add',async e=>{
   const files=Array.from(el('files').files)
   if(files.length>30)throw new Error('Choose up to 30 photos.')
@@ -166,28 +169,49 @@ action('query',async e=>{
   e.target.value=''
   if(!file||!confirm('Did the guest agree to use this selfie for matching?'))return
   const url=URL.createObjectURL(file)
-  try{await suggest(url)}finally{URL.revokeObjectURL(url)}
+  try{
+    await ready()
+    await suggest([await referenceFace(url)])
+  }finally{URL.revokeObjectURL(url)}
 },'onchange')
-async function suggest(url){
-  if(!images.size)throw new Error('Add event photos first.')
-  selected.clear()
-  update()
-  tell('Checking the selfie…')
-  await ready()
-  const q=await faces(url)
-  if(q.length!==1)throw new Error('Choose a selfie with one clear face or select photos manually.')
-  let i=0
-  const picks=[]
-  for(const [id,img] of images){
-    tell('Checking '+(++i)+' of '+images.size+'…')
-    if(matches(q[0],await faces(img.url)))picks.push(id)
+function resetRanking(){
+  for(const {tile} of images.values()){
+    tile.querySelector('.suggestion')?.remove()
+    el('grid').append(tile)
   }
-  picks.forEach(id=>selected.add(id))
-  update()
-  tell(selected.size+' suggested. Check every selection before sharing.')
+}
+async function suggest(queries){
+  try{
+    if(!images.size)throw new Error('Add event photos first.')
+    selected.clear()
+    update()
+    resetRanking()
+    await ready()
+    const assets=[]
+    for(const [id,img] of images){
+      const progress='Checking '+(assets.length+1)+' of '+images.size+'…'
+      tell(progress)
+      el('matchNote').textContent=progress
+      img.faces??=await eventFaces(img.url)
+      assets.push({id,faces:img.faces})
+    }
+    const hits=rank({model,queries,assets})
+    for(const {id} of hits.slice().reverse()){
+      const {tile}=images.get(id)
+      const label=document.createElement('span')
+      label.className='suggestion'
+      label.textContent='Possible match'
+      tile.append(label)
+      el('grid').prepend(tile)
+    }
+    el('grid').scrollTop=0
+    const note=hits.length?hits.length+' suggested. Tap each correct photo to select it.':'No close matches. Check the album manually.'
+    el('matchNote').textContent=note
+    tell(note)
+  }finally{queries.forEach(q=>q.fill(0))}
 }
 action('revoke',async()=>{
-  if(!confirm('Cancel all requests, remove their selfies and disable guest, gallery and upload links?'))return
+  if(!confirm('Cancel all requests, remove their face measurements and disable guest, gallery and upload links?'))return
   await api('revoke')
   await view()
   tell('Previous links revoked.')
@@ -209,7 +233,7 @@ function renderRequests(items){
   for(const entry of items){
     const b=document.createElement('button'),detail=document.createElement('small')
     b.textContent=entry.label
-    detail.textContent=entry.shared?'Shared':entry.selfie?'Selfie':'Manual'
+    detail.textContent=entry.shared?'Shared':entry.search?'Private search':entry.expired?'Search expired':'Manual'
     b.append(detail)
     list.append(b)
     b.onclick=async()=>{
@@ -218,11 +242,11 @@ function renderRequests(items){
       resetSelection()
       tell('')
       try{
-        if(entry.selfie)reference=URL.createObjectURL(await api('reference',{id:entry.id}))
         request=entry
         b.setAttribute('aria-pressed','true')
-        el('reference').hidden=el('suggest').hidden=!reference
-        if(reference)el('reference').src=reference
+        el('suggest').hidden=!entry.search
+        el('matchNote').textContent=entry.expired?'Matching expired. Choose photos manually.':''
+        tell('')
         el('person').textContent='Review for '+entry.label
         reveal('guestPreview')
         update()
@@ -232,10 +256,21 @@ function renderRequests(items){
     }
   }
 }
-action('guestLink',async()=>displayLink(await api('invite'),'Guests can request photos here. Only share this QR with attendees.'))
-action('suggest',()=>suggest(reference))
+action('guestLink',async()=>{
+  const keys=crypto.subtle?await createHostKeys(auth):undefined
+  displayLink(await api('invite',{keys}),'Guests can request photos here. Only share this QR with attendees.')
+})
+action('suggest',async()=>{
+  try{
+    const {keys,search}=await api('search',{id:request.id})
+    await suggest(await openSearch(auth,keys,search))
+  }catch(err){
+    el('matchNote').textContent='Search unavailable. Refresh or choose photos manually.'
+    throw err
+  }
+})
 action('dismiss',async()=>{
-  if(!confirm('Remove this request, its selfie and access to the selection?'))return
+  if(!confirm('Remove this request, its face measurements and access to the selection?'))return
   await api('dismiss',{id:request.id})
   await view()
 })
@@ -245,27 +280,48 @@ action('remove',async()=>{
   await view()
 })
 action('clear',resetSelection)
-el('face').onchange=()=>{
-  const chosen=el('face').files.length>0
-  el('agree').hidden=el('clearFace').hidden=!chosen
-  el('permission').required=chosen
+el('face2').onchange=()=>{
+  const chosen=!!el('face2').files.length
+  el('secondName').textContent=chosen?'Change second selfie':'Add a second selfie'
+  el('removeSecond').hidden=!chosen
   el('permission').checked=false
+}
+el('removeSecond').onclick=()=>{el('face2').value='';el('face2').onchange()}
+el('face').onchange=()=>{
+  const chosen=!!el('face').files.length
+  el('agree').hidden=el('clearFace').hidden=el('second').hidden=!chosen
+  el('permission').required=chosen
+  el('removeSecond').onclick()
   el('faceName').textContent=chosen?'Change your selfie':'Add an optional selfie'
 }
 el('clearFace').onclick=()=>{el('face').value='';el('face').onchange()}
 action('request',async()=>{
-  const file=el('face').files[0]
-  let jpeg
-  if(file){
-    tell('Checking your selfie locally…')
-    const url=URL.createObjectURL(file)
-    try{
+  const files=[el('face').files[0],el('face2').files[0]].filter(Boolean)
+  const consent=el('permission').checked
+  if(files.length&&(!hostPublicKey||!consent))throw new Error('Review the private search consent first.')
+  const queries=[]
+  const controls=el('request').querySelectorAll('button,input')
+  controls.forEach(c=>c.disabled=true)
+  try{
+    let search
+    if(files.length){
+      tell('Checking your selfie on this device…')
       await ready()
-      if((await faces(url)).length!==1)throw new Error('Use a photo with one clear face or remove the selfie.')
-      jpeg=await convert(file)
-    }finally{URL.revokeObjectURL(url)}
+      for(const file of files){
+        if(file.size>15*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))
+          throw new Error('Choose JPG, PNG or WebP under 15 MB.')
+        const url=URL.createObjectURL(file)
+        try{queries.push(await referenceFace(url))}finally{URL.revokeObjectURL(url)}
+      }
+      search=await seal(auth.event,hostPublicKey,queries)
+    }
+    const result=await api('request',{label:el('label').value,search,consent})
+    el('request').reset()
+    enter(result)
+  }finally{
+    queries.forEach(q=>q.fill(0))
+    controls.forEach(c=>c.disabled=false)
   }
-  enter(await api('request',{label:el('label').value,jpeg,consent:el('permission').checked}))
 },'onsubmit')
 function watchRequest(){
   const until=Date.now()+10*60*1000

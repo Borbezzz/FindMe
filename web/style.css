@@ -111,7 +111,6 @@ h1{margin-bottom:10px}
 .event .text{color:var(--red);text-decoration:underline;text-underline-offset:3px;font-size:14px}
 .event #request label{display:block;margin-top:18px}
 .event #request .consent{display:flex}
-#reference{width:82px;height:82px;border-radius:5px;object-fit:cover}
 #guestPreview{display:flex;gap:16px;align-items:center;padding:14px;background:#f1f1ee;margin:14px 0}
 #guestPreview p{margin:0;overflow-wrap:anywhere}
 .event .thumb{object-fit:contain}
@@ -132,3 +131,7 @@ h1{margin-bottom:10px}
 #times button,.timestamp{padding:5px 10px;background:var(--ink);color:white;border-radius:4px;font-size:14px}
 .grid button{position:relative;overflow-wrap:anywhere}
 .timestamp{position:absolute;left:8px;bottom:8px}
+.event #request .pick{display:flex;justify-content:space-between}
+.event #second p{font-size:14px;margin-bottom:0}
+.event #matchNote{font-size:14px;line-height:1.4;margin:6px 0}
+.event .suggestion{position:absolute;bottom:8px;left:8px;padding:4px 7px;background:var(--ink);color:white;border-radius:4px;font-size:12px}

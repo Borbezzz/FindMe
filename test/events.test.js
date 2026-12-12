@@ -1,3 +1,5 @@
+import {createHostKeys,seal,openSearch} from '../web/private-search.js'
+const query=Float32Array.from({length:128},(_,i)=>i/500)
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {events} from '../lib/events.js'
@@ -61,14 +63,17 @@ test('concurrent uploads cannot drop files silently',async()=>{
   assert.equal(r.filter(x=>x.status==='fulfilled').length,1)
   assert.equal(files.size,2)
 })
-test('the guest gets only reviewed photos, and approval erases the selfie',async()=>{
+test('the guest gets only reviewed photos, and approval erases the sealed search',async()=>{
   const {call,files,tick}=fixture()
   const host=await call(create)
-  const invite=await call({...host,action:'invite'})
+  const invite=await call({...host,action:'invite',keys:await createHostKeys(host)})
+  const {pub}=await call({...invite,action:'view'})
   await call({...host,...upload})
   await call({...host,...upload})
-  const request={...invite,action:'request',label:'Guest A',jpeg:upload.jpeg}
+  const request={...invite,action:'request',label:'Guest A',search:await seal(host.event,pub,[query])}
   await assert.rejects(call(request))
+  await assert.rejects(call({...request,consent:true,jpeg:upload.jpeg}))
+  await assert.rejects(call({...request,consent:true,search:{...request.search,box:'bad'}}))
   const a=await call({...request,consent:true})
   const b=await call({...invite,action:'request',label:'Guest B'})
   const {requests,photos}=await call({...host,action:'view'})
@@ -76,15 +81,19 @@ test('the guest gets only reviewed photos, and approval erases the selfie',async
   const id=requests[0].id
   for(const who of [a,b,invite]){
     assert.deepEqual((await call({...who,action:'view'})).photos,[])
-    await assert.rejects(call({...who,action:'reference',id}))
+    await assert.rejects(call({...who,action:'search',id}))
     await assert.rejects(call({...who,action:'approve',id,photos,verified:true}))
   }
-  assert(Buffer.isBuffer(await call({...host,action:'reference',id})))
+  const {keys,search}=await call({...host,action:'search',id})
+  assert.deepEqual(await openSearch(host,keys,search),[query])
+  await assert.rejects(openSearch(a,keys,search))
+  await assert.rejects(openSearch({...host,event:'elsewhere'},keys,search))
+  assert.equal(files.size,4)
   const approve={...host,action:'approve',id,photos:[photos[1]]}
   await assert.rejects(call(approve))
   await call({...approve,verified:true})
   assert.equal(files.size,3)
-  await assert.rejects(call({...host,action:'reference',id}))
+  await assert.rejects(call({...host,action:'search',id}))
   assert.deepEqual((await call({...a,action:'view'})).photos,[photos[1]])
   await assert.rejects(call({...b,action:'photo',id:photos[1]}))
   await assert.rejects(call({...a,action:'photo',id:photos[0]}))
@@ -102,7 +111,9 @@ test('removal, dismissal and withdrawal erase corresponding media',async()=>{
   await call({...h,...upload})
   const {photos}=await call({...h,action:'view'})
   const gallery=await call({...h,action:'share',photos})
-  const submit=()=>call({...i,...upload,action:'request',label:'Test'})
+  await call({...h,action:'invite',keys:await createHostKeys(h)})
+  const search=await seal(h.event,(await call({...i,action:'view'})).pub,[query])
+  const submit=()=>call({...i,consent:true,search,action:'request',label:'Test'})
   const a=await submit()
   await call({...a,action:'withdraw'})
   assert.equal(files.size,2)
@@ -115,4 +126,28 @@ test('removal, dismissal and withdrawal erase corresponding media',async()=>{
   await submit()
   await call({...h,action:'delete'})
   assert.equal(files.size,0)
+})
+test('only the encrypted search can be retrieved for one hour, including after a key retry',async()=>{
+  const {call,tick,files}=fixture()
+  const host=await call(create)
+  const invite=await call({...host,action:'invite',keys:await createHostKeys(host)})
+  const {pub}=await call({...invite,action:'view'})
+  const search=await seal(host.event,pub,[query,query])
+  await call({...host,action:'invite',keys:await createHostKeys(host)})
+  assert.equal((await call({...invite,action:'view'})).pub,pub)
+  await call({...invite,action:'request',label:'A',consent:true,search})
+  const {requests:[r]}=await call({...host,action:'view'})
+  assert.equal(r.search,true)
+  const action={...host,action:'search',id:r.id}
+  const {keys}=await call(action)
+  assert.deepEqual(await openSearch(host,keys,search),[query,query])
+  const damaged=Buffer.from(search.box,'base64')
+  damaged[0]^=1
+  await assert.rejects(openSearch(host,keys,{...search,box:damaged.toString('base64')}))
+  tick(1)
+  await assert.rejects(call(action))
+  assert.equal((await call({...host,action:'view'})).requests[0].expired,true)
+  await call({...host,action:'revoke'})
+  assert.equal(files.size,1)
+  await assert.rejects(call({...invite,action:'view'}))
 })
