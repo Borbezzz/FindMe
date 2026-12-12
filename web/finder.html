@@ -4,17 +4,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FindMe • Your event photos</title>
 <meta name="description" content="Find the photos you appear in with a single selfie. Search your own photos on this device.">
-<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
 </head>
 <body>
 <header><a class="brand" href="/"><img alt="" src="/mark.svg">FindMe</a>
-<div class="tools"><button id="privacy"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>On this device</button><a href="/event.html">Host event</a><button id="reset">Start over ↺</button></div></header>
+<div class="tools"><button id="privacy" aria-label="Privacy on this device"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>On this device</button><a href="/event.html">Host <span>an </span>event<span> ↗</span></a><button id="reset">Start over<span> ↺</span></button></div></header>
 <main>
 <section class="intro">
-<div class="label"><i></i> Event photo finder</div>
+<div class="label"><i></i> Photo finder</div>
 <h1>Find <em>yourself.</em></h1>
-<p class="lead">Pick an album and add one selfie. Open matching photos or jump to the moments you appear in a clip.</p>
+<p class="lead">Choose an album and one selfie. Your photos and clips stay on this device.</p>
 <div class="inputs">
 <label class="pick" id="albumLabel"><input type="file" id="album" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime">
 <span class="icon"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="16" height="15" rx="3"/><circle cx="10" cy="9" r="1.2"/><path d="m6 16 4-4 3 3 4-5 4 5M2 8v10q0 4 4 4h11"/></svg></span>

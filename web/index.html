@@ -4,16 +4,16 @@
 <title>FindMe — Find your event photos</title>
 <meta name="description" content="Find the event photos you appear in with one selfie, or collect and privately share photos as a host.">
 <link rel="icon" href="/mark.svg"><link rel="preload" as="image" href="/loch.png">
-<link rel="stylesheet" href="/cover.css"><script type="module" src="/cover.js"></script><script type="module" src="/home.js"></script>
+<link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/cover.css"><script type="module" src="/cover.js"></script><script type="module" src="/home.js"></script>
 </head>
 <body>
 <div id="cover"><img alt="A tree rushing past a blue loch" src="/loch.png"></div>
 <header><a href="/" class="brand"><img width="34" height="34" src="/mark.svg" alt="">FindMe</a>
 <nav><button id="guide">How it works</button><a href="/event.html">Host an event <span>↗</span></a></nav></header>
 <main>
-<h1>Find yourself.</h1>
-<p>Find the photos you’re in with a single selfie.</p>
-<div class="actions"><a href="/finder.html">Find my photos <svg viewBox="0 0 24 24" width="21" height="21"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></a>
+<h1 aria-label="Find yourself.">Find <span id="words" aria-hidden="true">yourself.</span></h1>
+<p>Search event photos with a single selfie.</p>
+<div class="actions"><a class="cta" href="/finder.html">Find my photos <svg viewBox="0 0 24 24" width="21" height="21"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></a>
 <button id="open">I have an invite</button></div>
 </main>
 <footer><button id="motion" hidden><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Motion on</span></button></footer>
@@ -30,6 +30,6 @@
 <button class="close" aria-label="Close">×</button><h2>Open an invite</h2>
 <form><label for="invite">Paste the private link from your host.</label>
 <input id="invite" type="url" placeholder="https://…" autocomplete="off" required>
-<p role="status"></p><button type="submit">Open event →</button></form>
+<p role="status"></p><button class="cta" type="submit">Open event →</button></form>
 </dialog>
 </body></html>

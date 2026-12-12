@@ -1,22 +1,42 @@
+import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createPortal } from 'react-dom'
 import { ChromaticImage } from '@/components/ui/chromatic-image'
+import FlipWordsDemo from './flip-words-demo'
 
+const words = document.getElementById('words')!
 const root = createRoot(document.getElementById('cover')!)
 const toggle = document.querySelector<HTMLButtonElement>('#motion')!
 const media = matchMedia('(prefers-reduced-motion: reduce)')
 const alt = 'A lone tree rushes past a blue loch in the Scottish Highlands.'
-function paint(active:boolean) {
+
+function Landscape() {
+  const [phase, setPhase] = useState(0)
+  return <>
+    {createPortal(<FlipWordsDemo onChange={setPhase} />, words)}
+    <ChromaticImage src="/loch.png" alt={alt} className="exposure" zoom={0.13}
+      phase={phase} tilt={0.035} chromaticShift={0.008} displacement={0.055} />
+  </>
+}
+
+let enabled = true
+try { enabled = localStorage.getItem('findme-motion') !== 'off' } catch {}
+// The static HTML headline is the first paint and the no-script fallback.
+words.replaceChildren()
+function sync() {
+  const active = enabled && !media.matches
+  toggle.hidden = media.matches
   toggle.setAttribute('aria-pressed',String(active))
   toggle.lastElementChild!.textContent = active ? 'Motion on' : 'Motion off'
-  root.render(active
-    ? <ChromaticImage src="/loch.png" alt={alt} className="exposure" zoom={0.13}
-        tilt={0.035} chromaticShift={0.012} displacement={0.055} />
-    : <img src="/loch.png" alt={alt} />)
+  root.render(active ? <Landscape /> : <>
+    {createPortal('yourself.', words)}
+    <img src="/loch.png" alt={alt} />
+  </>)
 }
-const sync = () => {
-  toggle.hidden = media.matches || !document.createElement('canvas').getContext('webgl')
-  paint(!toggle.hidden)
+toggle.onclick = () => {
+  enabled = !enabled
+  try { localStorage.setItem('findme-motion', enabled ? 'on' : 'off') } catch {}
+  sync()
 }
-toggle.onclick = () => paint(toggle.getAttribute('aria-pressed') !== 'true')
 media.addEventListener('change',sync)
 sync()
