@@ -15,14 +15,16 @@ async function load(){
     document.head.append(s)
   })
   const {tf,nets}=window.faceapi
-  await tf.setBackend('cpu')
+  // Use hardware acceleration where available. CPU also works on machines without WebGL.
+  if(!document.createElement('canvas').getContext('webgl2') ||
+     !await tf.setBackend('webgl').catch(()=>false)) await tf.setBackend('cpu')
   await tf.ready()
   await Promise.all([nets.ssdMobilenetv1,nets.faceLandmark68Net,nets.faceRecognitionNet].map(n=>n.loadFromUri('/models')))
 }
 export function ready(){
   return loading ??= load().catch(e=>{loading=null; throw e})
 }
-export async function faces(url){
+export async function faces(url,preview){
   const img=new Image()
   img.src=url
   await img.decode()
@@ -31,6 +33,8 @@ export async function faces(url){
   c.width=Math.max(1,Math.floor(img.width*k))
   c.height=Math.max(1,Math.floor(img.height*k))
   c.getContext('2d').drawImage(img,0,0,c.width,c.height)
+  img.removeAttribute("src")
+  preview?.(c)
   const api=window.faceapi
   const results=await api.detectAllFaces(c,new api.SsdMobilenetv1Options({minConfidence:.48,maxResults:30})).withFaceLandmarks().withFaceDescriptors()
   return results.map(r=>r.descriptor)

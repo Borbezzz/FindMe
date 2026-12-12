@@ -6,6 +6,12 @@
 
 **Starting point** — [First release](https://github.com/Borbezzz/FindMe/commit/cb30b2ff04cae9dc33ebaa3db8b1d26ac2ed2707) works in one browser. It has a synthetic sample, consent check, album selection, local face matching, preview and download. It has no shared storage or messaging. Keep the sample available without login or sponsor credentials.
 
+## Current pilot
+
+- [On-device finder](https://findme-shipmas.vercel.app/) supports folder selection, progressive results and early stopping. No local photo upload is required.
+- [Host page](https://findme-shipmas.vercel.app/event.html) uses a host code. It supports contribution links, host review, local selfie suggestions, expiring galleries and revocation.
+- Messaging and sandbox work remain with B. No external service should receive selfies until consent, access and retention checks pass.
+
 ## Who needs this
 
 | Person | Job | Success |
@@ -71,7 +77,7 @@ Use stable delivery IDs to deduplicate retries. Validate provider signatures aga
 - Keep the local demo in memory. Download its models from the same origin. No selfie, photo or face vector should leave the device.
 - Separate the hosted pilot from local mode. Label uploads before transfer. Use private Vercel Blob and server-side access checks. Disable hosted actions if storage is missing.
 - Give host, contributor and gallery links separate random secrets. Keep secrets in URL fragments and send them in request bodies. A forwarded gallery link grants access. Warn the host before sharing.
-- Start with JPEG, PNG and WebP. Limit the local demo to 30 photos at 15 MB each. For web contributions, resize and remove metadata before upload. Reject files over 3 MB after conversion.
+- Start with JPEG, PNG and WebP. Limit the local finder to 500 photos at 40 MB each. Process large folders sequentially and allow early stopping. For web contributions, resize and remove metadata before upload. Reject files over 3 MB after conversion.
 - Keep the pilot small. Aim for 30 photos per event, one hour per gallery and 24 hours per event. Check expiry on every read. Schedule deletion separately and verify cleanup.
 - Record only random job references, timing, counts and coarse error codes. Exclude message bodies, faces, private links, phone numbers and media from logs and analytics.
 - Use only permissioned adult photos. Require explicit consent from everyone processed, including people in the background. Quarantine uncertain uploads. Offer manual distribution and withdrawal.

@@ -1,6 +1,6 @@
 # FindMe
 
-Find photos of yourself in a small event album. Choose **Try a sample event** for a real search with fictional guests. Or select up to 30 JPG, PNG or WebP images (15 MB each), add a selfie, confirm consent and choose **Find my photos**. Open a match to download it.
+Find photos of yourself in a small event album. Choose **Try a sample event** for a real search with fictional guests. Or select a folder or up to 500 JPG, PNG or WebP images (40 MB each), add a selfie, confirm consent and choose **Find my photos**. Open a match to download it.
 
 ## Local development
 
