@@ -9,7 +9,8 @@
 <script type="module" src="/event.js"></script>
 </head>
 <body class="event">
-<header><a class="brand" href="/"><img alt="" src="/mark.svg">FindMe</a><a class="upRight" href="/#join">Find my photos</a></header>
+<header><a class="brand" href="/"><img alt="" src="/mark.svg">FindMe</a><a class="upRight" id="joinAnother" href="/#join">Find my photos</a>
+<a id="selfiePrivacy" class="upRight" href="/terms.html#messages" target="_blank" rel="noopener noreferrer" hidden>Selfie privacy</a></header>
 <main>
 <section class="intro">
 <div class="identity">
@@ -80,36 +81,35 @@
 <div id="danger" hidden><button id="revoke">Revoke shared links</button> <button id="delete">Delete event</button></div>
 </details>
 </section>
-<div class="requestOptions">
-<section id="byText" hidden>
-<h2>Find your photos in 3 steps</h2>
-<ol class="textSteps" role="list">
-  <li><span class="stepLabel" aria-hidden="true">1</span><a id="sms" class="cta upRight">Start by text</a></li>
-  <li><span class="stepLabel" aria-hidden="true">2</span><div>
-    Send the JOIN message to <bdi id="smsNumber"></bdi>.
-    <small>If the draft is blank, copy and paste the message first.</small>
-    <button type="button" id="copyJoin" class="cta copyAction" aria-live="polite"><span>Copy JOIN message</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/></svg><span class="success">✓ Copied</span></button>
+<div id="requestOptions" hidden>
+<div id="findActions">
+  <a id="sms" class="cta upRight" hidden>Start by text</a>
+  <button id="findPhotos" class="secondary" aria-haspopup="dialog" hidden>Use browser</button>
+</div>
+<section id="byText" aria-label="Find your photos by text" hidden>
+<small id="sandboxNote" hidden>Texting is limited to the registered test phone.</small>
+<ol class="textSteps">
+  <li><div>Send the prepared <b>JOIN</b> message to <bdi id="smsNumber"></bdi>.
+    <small>Blank draft? <button type="button" id="copyJoin" class="text copyAction" aria-live="polite"><span>Copy JOIN message</span><span class="success">✓ Copied</span></button></small>
     <input id="joinFallback" aria-label="Private JOIN message" readonly hidden>
     <small id="smsHint" role="status"></small>
   </div></li>
-  <li><span class="stepLabel" aria-hidden="true">3</span><div>
-    Read our reply. To agree to face matching, text <b>I AGREE</b> followed by your first and last name.
-    <small>Send one message, for example <b>I AGREE Alex Smith</b>. Leave the photo out.</small>
-    <div class="selfiePrompt">Wait for FindMe to ask for your selfie.</div>
-    <small>Only then send one JPEG or PNG by iMessage or MMS without a caption. Approved photos arrive in this chat.</small>
+  <li><div>To agree to face matching, reply <b>I AGREE</b> followed by your first and last name.
+    <small>Example: I AGREE Alex Smith</small>
+  </div></li>
+  <li><div><b>Wait for our reply.</b> When asked, send one selfie by iMessage or MMS.
+    <small>JPEG or PNG, no caption. Photos arrive in chat.</small>
   </div></li>
 </ol>
-<small id="sandboxNote" hidden>Texting is limited to the registered test phone. Everyone can use the browser.</small>
-<details id="retention"><summary>What happens to my selfie?</summary><p>Adults only. Linq receives your photo. FindMe measures your face on its server and asks Linq to delete the photo. FindMe encrypts the measurements. Your organiser’s browser uses them to search the album for up to an hour. Linq may keep media until deletion. People can save delivered photos. Reply STOP or DELETE to withdraw.</p></details>
 </section>
-<details id="capture" hidden open><summary>Use a selfie in this browser</summary>
+<section id="capture" hidden>
 <form id="request" hidden>
 <label>Name the host will recognise<input id="label" required maxlength="60" autocomplete="given-name"></label>
 <label class="pick"><input type="file" id="face" required accept="image/jpeg,image/png,image/webp"><img class="selfieThumb" id="faceThumb" alt="" hidden><b id="faceName">Add your selfie</b><strong>+</strong></label>
 <p>Choose a clear photo with only your face. Your selfie stays on this device.</p>
 <div id="second" hidden>
-<p>You can add a second selfie from another angle.</p>
-<label class="pick"><input type="file" id="face2" accept="image/jpeg,image/png,image/webp"><img class="selfieThumb" id="secondThumb" alt="" hidden><b id="secondName">Add a second selfie</b><strong>+</strong></label>
+
+<label class="pick"><input type="file" id="face2" accept="image/jpeg,image/png,image/webp"><img class="selfieThumb" id="secondThumb" alt="" hidden><b id="secondName">Add another angle (optional)</b><strong>+</strong></label>
 <button type="button" id="removeSecond" class="text" hidden>Remove second selfie</button>
 </div>
 <div class="consent" hidden id="agree">
@@ -120,7 +120,7 @@
 <p id="searchNote">Your organiser can match your selfie for up to one hour. Approval or withdrawal ends access and requests deletion of the measurements.</p>
 <button class="cta" id="submitSearch">Request my photos <span>→</span></button>
 </form>
-</details>
+</section>
 </div>
 <section id="guest" hidden>
 <p id="guestNote">Save this private address to check back. Anyone with the link can see your approved photos.</p>
@@ -142,6 +142,11 @@
 <p id="expiry"></p>
 </section>
 </main>
+<dialog id="finder" aria-labelledby="finderTitle">
+<button class="close" id="closeFinder" aria-label="Close search">×</button>
+<h2 id="finderTitle">Find my photos</h2>
+<p id="finderStatus" role="status"></p>
+</dialog>
 <dialog id="lightbox" aria-label="Photo preview">
 <div class="row"><span id="photoPosition"></span><button id="closePhoto" aria-label="Close photo">×</button></div>
 <img id="fullPhoto" alt="">

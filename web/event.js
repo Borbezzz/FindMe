@@ -9,7 +9,7 @@ import {setupSharing,copied} from './guest-links.js'
 import {composeMessage} from './message-link.js'
 import {seal} from './private-search.js'
 const el=id=>document.getElementById(id)
-const tell=s=>el('status').textContent=s
+const tell=s=>el(el('finder').open?'finderStatus':'status').textContent=s
 const reveal=(...ids)=>ids.forEach(id=>el(id).hidden=false)
 const auth=Object.fromEntries(new URLSearchParams(location.hash.slice(1)))
 const selected=new Set(),images=new Map()
@@ -125,6 +125,14 @@ function update(){
   el('share').textContent=label+' ('+selected.size+')'
   for(const [id,{tile}] of images)tile.setAttribute('aria-pressed',String(selected.has(id)))
 }
+el('findPhotos').onclick=()=>el('finder').showModal()
+el('closeFinder').onclick=()=>el('finder').close()
+el('finder').onclick=e=>{
+  if(e.target!==el('finder'))return
+  const {left,right,top,bottom}=e.target.getBoundingClientRect()
+  if(e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom)e.target.close()
+}
+
 async function view(snapshot){
   const event=snapshot?.role?snapshot:await api('view')
   const host=event.role==='host',browsing=event.role==='invite'&&event.sharedAlbum===true
@@ -150,12 +158,18 @@ async function view(snapshot){
         :'Ask the organiser to copy a new guest link. Then refresh this page to add your selfie.'
       return
     }
-    if(browsing)el('description').textContent=event.line?'':'Browse the album or use a selfie to find your photos.'
+    if(browsing){
+      el('description').textContent=''
+      el('joinAnother').hidden=true
+      el('eyebrow').after(el('count'))
+      if(event.line)reveal('selfiePrivacy')
+    }
     if(event.line){
       const {join,href}=composeMessage({line:event.line,joinSecret:event.joinSecret,event:auth.event,secret:auth.secret},navigator)
       const textInvite=auth.sms===event.line&&!browsing
       el('smsNumber').textContent=event.line
       el('sms').href=href
+      reveal('byText','sms')
       if(textInvite){
         el('description').textContent=''
         el('sms').textContent='Open Messages'
@@ -175,7 +189,6 @@ async function view(snapshot){
           el('smsHint').textContent='Copy the selected text and paste it into Messages.'
         }
       }
-      reveal('byText')
       if(textInvite&&/iPhone|iPad|iPod|Android/.test(navigator.userAgent)){
         // A recipient can always tap Open Messages if the browser blocks app launches.
         if(document.visibilityState==='visible')el('sms').click()
@@ -186,13 +199,17 @@ async function view(snapshot){
       if(browsing){
         el('label').required=false
         el('label').parentElement.hidden=true
-        el('searchNote').textContent='The organiser’s open browser matches your selfie automatically. Matching ends after the search or after one hour.'
+        el('searchNote').textContent='The organiser’s browser uses your face measurements to find matches for up to one hour.'
         el('submitSearch').firstChild.textContent='Find my photos '
       }
-      el('capture').open=!event.line&&!browsing
-      el('capture').classList.toggle('solo',!event.line&&!browsing)
-      reveal('capture','request')
+      reveal('request','capture')
+      if(browsing||event.line){
+        el('finderStatus').before(el('capture'))
+        if(!event.line)el('findPhotos').textContent='Find my photos'
+        reveal('findPhotos')
+      }
     }
+    if(event.line||hostPublicKey)reveal('requestOptions')
     if(!browsing)return
   }
   if(event.role==='guest'){
@@ -568,7 +585,7 @@ window.addEventListener('pagehide',clearSelfieThumbs)
 el('face2').onchange=()=>{
   const chosen=!!el('face2').files.length
   selfieThumb('secondThumb',el('face2').files[0])
-  el('secondName').textContent=chosen?'Change second selfie':'Add a second selfie'
+  el('secondName').textContent=chosen?'Change second selfie':'Add another angle (optional)'
   el('removeSecond').hidden=!chosen
   el('permission').checked=false
 }

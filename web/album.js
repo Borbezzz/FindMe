@@ -120,6 +120,7 @@ export function photoLoader(api){
         return blob
       }).catch(error=>{
         loading=null
+        image.classList?.add('unavailable')
         image.alt='Preview unavailable. Refresh to retry.'
         throw error
       })

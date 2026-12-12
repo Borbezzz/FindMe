@@ -91,22 +91,34 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 #guestPreview p{margin:0;overflow-wrap:anywhere}
 #guestPreview button{margin:8px 10px 0 0}
 #guestPreview #matchNote{color:var(--glow);margin-top:6px}
-#byText{display:grid;justify-items:start;gap:10px;margin:0 0 24px}
-#byText h2{font-size:clamp(26px,2.4vw,32px)}
-.textSteps{display:grid;gap:18px;list-style:none;margin:6px 0;padding:0;line-height:1.4}
-.textSteps li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px}
-.textSteps .stepLabel{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid currentColor;color:var(--glow);font-size:14px;font-weight:550;line-height:1}
-.textSteps li:first-child .stepLabel{align-self:center}
-.textSteps li>div{min-width:0}
-#smsNumber{white-space:nowrap;font-weight:600}
-#byText .cta{width:min(218px,100%);min-height:46px;padding:12px 20px;font-size:16px;gap:10px}
-#copyJoin,.selfiePrompt{margin-top:10px}
-#copyJoin svg{width:19px;flex:none}
-#copyJoin.copied{background:#d4f3df;color:#092f2b}
+#finder{max-height:90svh;overflow-y:auto;overscroll-behavior:contain}
+#finder h2{padding-right:20px;font-size:clamp(30px,4vw,39px)}
+#finder::backdrop{background:#020f2899;backdrop-filter:blur(6px)}
+#finder p:not([role=status]){font-size:14px;margin:12px 0 20px}
+#finderStatus{margin:16px 0 0}
+#finder #request .consent{margin:18px 0 0}
+#finder #request .text{margin:12px 0 0}
+#findActions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#findActions :is(a,button){width:auto;min-height:46px;padding:12px 20px;font-size:15px;margin:0;white-space:nowrap}
+#findActions #sms{gap:16px}
+#findActions #sms::after{width:18px;height:18px}
+#findActions #sms[hidden]+button{background:var(--paper);color:var(--ink)}
+#byText{margin:24px 0 0}
+.textSteps{display:grid;gap:18px;list-style:none;padding:0;margin:0;line-height:1.45;counter-reset:step}
+.textSteps li{display:flex;align-items:flex-start;gap:12px;min-width:0;counter-increment:step}
+.textSteps li::before{content:counter(step);flex:none;width:25px;height:25px;display:grid;place-items:center;border:1px solid #ffdab899;color:var(--glow);font-size:14px;font-weight:550;border-radius:50%}
+.textSteps li>div{min-width:0;text-wrap:pretty}
+.textSteps b{font-size:inherit;font-weight:650;white-space:nowrap}
+.textSteps small{margin-top:5px}
+#smsNumber{white-space:nowrap}
+#copyJoin{color:var(--paper)}
+#copyJoin.copied{color:#d4f3df;text-decoration:none}
+#byText #sandboxNote{font-size:14px;text-align:left;line-height:1.4;margin:0 0 16px;color:var(--glow)}
+#byText #smsHint{overflow-wrap:anywhere;margin-bottom:12px}
 #request .selfieThumb{width:40px;height:40px;flex:none;object-fit:cover;border-radius:9px}
 #joinFallback{margin:0 0 6px}
 #request .text{margin:12px 0}
-#second p{font-size:14px}
+#second{margin-top:12px}
 #report h3{font-family:Newsreader,Georgia,serif;letter-spacing:-.045em;margin:24px 0 8px}
 #report{padding-bottom:12px;border-bottom:1px solid var(--line)}
 #report p{margin:6px 0}
@@ -204,8 +216,8 @@ html:has(.event){scrollbar-gutter:stable}
 .privateAccess .secondary{flex-shrink:0;margin:0}
 #miniCover{width:48px;height:48px;object-fit:cover;border-radius:8px}
 #copyStatus:not(:empty){position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:12px 20px;border-radius:18px;background:#fffdf6;color:var(--ink);z-index:10;box-shadow:0 6px 32px #030d2055}
-#progress:empty,.lead:empty,.requestOptions:has(#byText[hidden]):has(#capture[hidden]){display:none}
-#queue,#settings,#uploadTools,#capture{padding:12px 0}
+#progress:empty,.lead:empty{display:none}
+#queue,#settings,#uploadTools{padding:12px 0}
 #workspace{margin-top:18px}
 #queue{margin:8px 0}
 #queue h2{font-size:29px}
@@ -213,18 +225,10 @@ html:has(.event){scrollbar-gutter:stable}
 #requests button{align-items:baseline;text-align:left}
 #requests button small{margin:0}
 #requests:empty::after{display:block;content:"No requests yet.";font-size:15px;color:var(--soft);padding-top:14px}
-#workspace summary,#capture summary{cursor:pointer;font-size:17px;font-weight:550}
-#workspace details[open] summary,#capture[open] summary{margin-bottom:16px}
+#workspace summary{cursor:pointer;font-size:17px;font-weight:550}
+#workspace details[open] summary{margin-bottom:16px}
 #settings p a{text-decoration:underline;text-underline-offset:4px}
 #settings #danger{margin-top:16px}
-#capture.solo{border:0;padding:0}
-#capture.solo summary{display:none}
-#byText #retention{font-size:14px;color:var(--soft)}
-#retention summary{cursor:pointer}
-#retention p{font-size:14px;margin:8px 0 0}
-#byText #sandboxNote{font-size:13px;line-height:1.4;margin:0}
-#capture{padding-top:0}
-#byText #smsHint{overflow-wrap:anywhere}
 .event .grid>a{min-height:120px}
 #panel.hostPanel .grid{grid-template-columns:repeat(auto-fill,minmax(min(134px,44%),1fr));max-height:min(56vh,665px)}
 #panel.hostPanel .grid:empty{display:block}
@@ -246,13 +250,29 @@ html:has(.event){scrollbar-gutter:stable}
 #indexBar::-moz-progress-bar{background:var(--glow);border-radius:8px}
 
 /* Full album invites let guests browse without making a selfie request. */
-.browsing main{display:block;padding-top:clamp(36px,6svh,82px)}
-.browsing .intro{max-width:none;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:0 7%;margin:0 0 32px}
-.browsing #byText{margin-bottom:14px;gap:10px}
-.browsing #capture{padding:0}
-.browsing #capture summary{font-size:15px}
+.browsing main{display:block;width:100%;padding-top:clamp(36px,6svh,76px)}
+.browsing .intro{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 20px;margin:0 0 clamp(26px,4.4svh,48px)}
+.browsing #requestOptions{display:contents}
+.browsing #byText,.browsing #status{grid-column:1/-1}
+.browsing #byText{margin-top:clamp(24px,4svh,44px)}
+.browsing .textSteps{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3.4vw,72px)}
+.browsing .textSteps li>div{max-width:40ch}
+.browsing #byText #joinFallback{margin:10px 0 0}
+.browsing #findActions{justify-self:end}
+.browsing .identity{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px 22px}
+.browsing .eventTitle{display:contents}
+.browsing .identity .label{align-self:end;gap:10px}
+.browsing .identity:not(:has(#eventCover[hidden])) :is(.label,#title){grid-column:2}
+.browsing .identity:has(#eventCover[hidden]) :is(.label,#title){grid-column:1/-1}
+.browsing .eventTitle #eventCover{grid-area:1/1/3/2;width:clamp(78px,7vw,106px);border-radius:13px}
+.browsing #title{align-self:start}
+.browsing #count{display:flex;align-items:center;gap:10px;font-size:inherit;letter-spacing:inherit}
+.browsing #count::before{content:'';width:3px;height:3px;border-radius:50%;background:currentColor}
 .browsing #panel{background:transparent;backdrop-filter:none;padding:0;border:0}
-.browsing #panel h2{font-size:32px}
+.browsing #panel>.row:first-child{display:none}
+.browsing #panel .grid{margin-top:0}
+.browsing .grid img:not([src]):not(.unavailable){opacity:0}
+.browsing .grid button:has(img:not([src])){background:linear-gradient(125deg,#ffffff12,#ffffff06)}
 .browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(auto-fill,minmax(min(225px,44%),1fr));gap:12px;overflow:visible}
 .browsing #panel:has(#review[hidden]) .grid button{aspect-ratio:1.22;width:100%;border-radius:11px}
 .browsing #panel:has(#review[hidden]) .grid img{object-fit:cover}
@@ -272,15 +292,29 @@ body:has(dialog[open]){overflow:hidden}
 }
 @media(max-width:950px){
   .organising main{grid-template-columns:1fr}
-  .browsing main{width:100%}
-  .browsing .intro{grid-template-columns:1fr;gap:16px}
-  .event .eventTitle #eventCover{width:min(var(--titleHeight,76px),34%)}
+  .event:not(.browsing) .eventTitle #eventCover{width:min(var(--titleHeight,76px),34%)}
+  .browsing .intro{grid-template-columns:minmax(0,1fr)}
+  .browsing #findActions{justify-self:start;margin-top:20px}
+  .browsing .textSteps{gap:20px;font-size:15px}
   .browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:620px){
   .organising #title,.browsing #title{font-size:clamp(39px,10.5vw,55px);margin:14px 0 6px}
   .organising .lead{font-size:15px;margin:12px 0 18px}
-  .browsing .intro{margin-bottom:26px}
+  .browsing .identity{gap:8px 14px}
+  .browsing .identity .label{font-size:13px;gap:7px}
+  .browsing .identity .label i{display:none}
+  .browsing .eventTitle #eventCover{width:68px;border-radius:10px}
+  .browsing #title{font-size:clamp(32px,8.6vw,44px)}
+  .browsing .textSteps{grid-template-columns:1fr;gap:16px}
+  .browsing .textSteps li>div{max-width:none}
+  .browsing main{padding-top:30px}
+  .textSteps small{margin-top:2px}
+  #findActions :is(a,button){font-size:14px;padding:10px 15px;min-height:44px}
+  .browsing #findActions{justify-self:stretch}
+  .browsing #findActions :is(a,button){flex:auto;justify-content:center}
+  .textSteps li{gap:10px}
+  .textSteps{font-size:15px}
   .browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
   .hostActions{gap:8px}
   .hostActions button{min-height:48px;font-size:14px}
@@ -295,7 +329,7 @@ body:has(dialog[open]){overflow:hidden}
   .privateAccess{flex-wrap:wrap}
   .privateAccess .secondary{width:100%}
   .privateAccess small{max-width:none}
-  #byText .cta{font-size:15px;padding-inline:16px}
+  #findActions #sms{gap:8px}
 }
 @media(max-width:355px){
   .hostActions{grid-template-columns:1fr}
