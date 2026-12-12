@@ -1,73 +1,151 @@
-# FindMe
+<h1 align="center">FindMe</h1>
 
-The hackathon ends. Someone shares a Google Drive folder with 327 photos. You want the two of your team on stage.
+<p align="center">
+  <strong>Find your event photos with one selfie.</strong><br>
+  Get them in the same chat or download them in your browser.
+</p>
 
-Open the FindMe link to browse every shot. For a shortcut, send a selfie in Messages and get your photos back in the same chat. The organiser checks each selection before sending it. You can also use your browser.
+<p align="center">
+  <a href="https://findme-shipmas.vercel.app/"><strong>Open FindMe on Vercel ↗</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://findme-shipmas.vercel.app/finder.html">Try without an invite</a>
+  &nbsp; · &nbsp;
+  <a href="https://findme-shipmas.vercel.app/event.html">Host an event</a>
+</p>
 
-**[Try the finder without an invite](https://findme-shipmas.vercel.app/finder.html)** · [Open an invitation](https://findme-shipmas.vercel.app/#join) · [Host an event](https://findme-shipmas.vercel.app/event.html)
+[![FindMe on desktop with options to find photos or host an event](docs/images/findme.jpg)](https://findme-shipmas.vercel.app/)
 
-[![FindMe home page with a glass camera over a Scottish loch at dusk](docs/images/findme.jpg)](https://findme-shipmas.vercel.app/)
+<p align="center">
+  <a href="#the-alfrd-hackathon">Walkthrough</a> &nbsp; / &nbsp;
+  <a href="#by-text">By text</a> &nbsp; / &nbsp;
+  <a href="#in-your-browser">In your browser</a> &nbsp; / &nbsp;
+  <a href="#for-organisers">For organisers</a> &nbsp; / &nbsp;
+  <a href="#how-matching-works">Matching</a> &nbsp; / &nbsp;
+  <a href="#sponsors">Sponsors</a> &nbsp; / &nbsp;
+  <a href="#run-locally">Setup</a>
+</p>
 
-## Try it on your device
+## The ALFRD Hackathon
 
-The [photo finder](https://findme-shipmas.vercel.app/finder.html) needs no account or event code. Use only photos of adults who agreed to face matching.
+The organiser shared **327 photos**. You want the ones of your team on stage. Where do you start?
 
-1. Add a photo of yourself and a photo of an empty room.
-2. Choose a **different** photo for your selfie. Pick a clear shot of just your face.
-3. Tick the consent box and choose **Find my photos**. Check that only the photo of you comes back.
+Open the organiser’s link or scan the QR code. You can browse every shot without a selfie. To jump to your photos, choose **Start by text** or **Use browser**.
 
-The first search downloads the face model. Your files stay in the browser. With a short video, you can tap a timestamp to jump to a possible match.
+![ALFRD Hackathon on desktop with 327 photos and two ways to find your shots](docs/images/album.jpg)
 
-## How guests get their photos
+*This desktop walkthrough uses the ALFRD cover and album size. Coloured tiles replace the photos. The example search returns four matches.*
 
-[Host an event](https://findme-shipmas.vercel.app/event.html), enter a name and add an optional cover. Choose **Copy organiser link** and save it privately. Open it directly or paste it into **Previous event**. Older organiser codes still work.
+<details>
+<summary><strong>Have a link you need to paste?</strong></summary>
 
-Only organisers can add photos. Upload the files once and choose **Copy public link** or **Show QR**. Anyone with that link can browse and save every shot, including later uploads. Check that everyone pictured agrees before sharing. FindMe has no direct connection to Drive or Dropbox.
+Open [Find my photos](https://findme-shipmas.vercel.app/#join), paste the full guest link and choose **Open event**.
 
-Guests can open the link directly or paste it into **Find my photos** on the homepage. They need no selfie to browse. A selfie is required for a personal selection. Keep the organiser page open to match requests.
+![Find your event on desktop with a field for the guest link](docs/images/invitation.jpg)
 
-| Open the invite | Request your photos | Save the selection |
-| :---: | :---: | :---: |
-| ![Find your event dialog with a field for the invitation link](docs/images/invitation.jpg) | ![Guest form asking for a name and selfie](docs/images/request.jpg) | ![Private gallery with a download button and expiry time](docs/images/gallery.jpg) |
+</details>
 
-*We used a sample event and the site's cover image to keep guest photos private.*
+### By text
 
-**By message** · Guests can start a private chat from their own phone. Linq requires the guest to message first. Use **Copy text message link** to share a direct route to Messages, or choose **Start by text** on the album page. Send the prepared `JOIN` message. It tells FindMe which event to search. If the draft is empty, use **Copy JOIN message**. Read the reply. If you agree, send `I AGREE Alex Smith` with your own first and last name in one text. Wait for FindMe to ask for a selfie. Only then send one JPEG or PNG by iMessage or MMS without a caption. SMS alone carries text.
+1. **Join the event.** Choose **Start by text** and send the prepared `JOIN` message. If the draft is blank, choose **Copy message** and paste it into the chat.
+2. **Give consent.** Read the reply. If you’re 18 or older and agree, send `I AGREE` with your first and last name in one message. For example, `I AGREE Alex Smith`.
+3. **Wait for the selfie prompt.** Send one clear JPEG or PNG by iMessage or MMS, without a caption. Complete these steps within ten minutes.
+4. **Save your photos.** FindMe sends up to three photos at once. In this example, reply `MORE 2` within ten minutes of the first batch to get the fourth.
 
-**In the browser** · Anyone with an invitation can choose **Use a selfie in this browser**. Enter a name the organiser knows, select one or two selfies and consent to matching. Leave the request open to see the results.
+![Example desktop conversation. Alex joins, consents, sends a selfie and receives three photos. MORE 2 returns the fourth.](docs/images/chat.jpg)
 
-The organiser’s browser compares new requests with the saved album index. It also checks new photos against active requests. The organiser verifies the guest in person and selects the shots to release. Messages delivers up to three photos at a time without a website link. For more photos, reply `MORE 2`, then `MORE 3` as prompted within ten minutes of approval. Browser guests can download individual files or a ZIP.
+*We rendered this example from [simulated chat replies](test/linq-consumer.test.js). We hid the invitation code and replaced attachments with labels.*
 
-A separate one-photo test can send a match automatically to the registered phone. Regular events require approval for personal selections. Our automated tests simulate Linq. The full selfie exchange still needs a real phone test.
+<details>
+<summary><strong>Did the organiser send a text message link?</strong></summary>
 
-## Merry Shipmas London
+Choose **Open Messages** and send the prepared message. This link lets you request matches without opening the whole album. Use the number on your own invitation.
 
-| Challenge | What we built | Code and tests |
-| --- | --- | --- |
-| Linq · One Text Away | Guests can send a selfie and receive approved photos in one private chat. Sending `STOP` ends replies and revokes access. | [Messaging](lib/linq/README.md) · [Delivery tests](test/linq-consumer.test.js) |
-| Luxor Agent Cloud | **Find similar shots** groups near duplicates in albums of 2 to 30 shots. The browser computes contrast and differences between shots. A temporary Luxor sandbox groups the scores without seeing photos or face data. | [Scoring](web/similarity.js) · [Sandbox](lib/shot-groups.js) · [Tests](test/shot-groups.test.js) |
-| Shelled AI | We used Shelled Cloud to draft a test for revoked galleries. The old photo link returns a 404 while the organiser can still open the original. | [Revocation test](test/events.test.js#L161-L173) |
+![ALFRD text invitation on desktop with Open Messages, Copy message and the three steps before matching](docs/images/text.jpg)
+
+</details>
+
+### In your browser
+
+| 01 &nbsp; Add a selfie | 02 &nbsp; Save your matches |
+| --- | --- |
+| ![Desktop selfie picker over the ALFRD album](docs/images/request.jpg) | ![Four sample matches and Download all in the desktop gallery](docs/images/gallery.jpg) |
+| Choose **Use browser**. Add one clear selfie and an optional second angle. Review the terms and choose **Find my photos**. | Leave the page open. Results appear automatically. Select a photo to save it or choose **Download all** for a ZIP. |
+
+Your selfie stays on your device. Your browser sends encrypted face measurements to the organiser’s device for comparison.
+
+> [!TIP]
+> **No event link?** Try the [local finder](https://findme-shipmas.vercel.app/finder.html) with a photo of yourself and one of an empty room. Use a different photo as your selfie. Only the photo of you should appear. The files stay in your browser.
+
+## For organisers
+
+Before uploading, confirm that everyone pictured is an adult and agrees to face matching, storage and sharing.
+
+| 01 &nbsp; Create the event | 02 &nbsp; Add the photos |
+| --- | --- |
+| ![Desktop event form with the ALFRD Hackathon name and cover](docs/images/create.jpg) | ![Desktop upload form with 327 files selected](docs/images/upload.jpg) |
+| [Host an event](https://findme-shipmas.vercel.app/event.html), enter a name and optionally add a cover. Choose **Create event**. Save the **organiser link** privately. | Open **Add photos**, review the terms and select your files. Choose **Upload photos**. Your browser scans each photo once. |
+
+### 03 &nbsp; Share the right link
+
+![The ALFRD organiser dashboard on desktop with sharing controls, 327 indexed photos and automatic matching](docs/images/host.jpg)
+
+| Choose | Who gets access |
+| --- | --- |
+| **Copy public link** or **Show QR** | Anyone with the link can browse and save every photo, including later uploads. |
+| **Copy text message link** | Guests can request their matches in Messages without seeing the full album. |
+| **Copy organiser link** | Anyone with this link can manage the event. Keep it private. Use **Previous event** to reopen it. |
+
+**Keep the organiser page open** while guests search. FindMe returns likely matches automatically. There’s no manual review before delivery.
+
+---
 
 ## How matching works
 
-[Face API](https://github.com/vladmandic/face-api) describes each face with 128 numbers. In group photos, FindMe checks each face separately. With two selfies, it averages both distances to the **same face**. This prevents two people in a crowd from contributing to one match.
+1. **Index the album.** The organiser’s browser uses [Face API](https://github.com/vladmandic/face-api) to describe each detected face with 128 numbers. It [encrypts the measurements](web/photo-index.js) before saving them alongside the resized photos in private Vercel Blob storage.
+2. **Measure the selfie.** A browser guest’s device handles this step locally. For a text request, [FindMe’s server](lib/linq/face.js) measures the face after consent. Both paths [encrypt the measurements](web/private-search.js) for the organiser.
+3. **Compare faces.** The organiser’s device checks each face separately. With two selfies, it averages both distances to the **same person** in a group. Each photo keeps its closest match.
+4. **Return the results.** FindMe sorts matches by distance. Guests get the photos in chat or a download page in their browser. If nothing qualifies, FindMe says so.
 
-The [ranking code](web/descriptor.js) suggests photos with a distance below 0.42. Lower values mean a closer match. A match can be wrong. [Check accuracy](https://findme-shipmas.vercel.app/accuracy.html) with labelled photos to count false matches and missed appearances on your own device.
+### Why we chose 0.42
+
+**0.42 worked best in our synthetic cutoff tests.** We tightened the previous limit of 0.51 after unrelated photos got through. Lower distances mean closer matches. A distance of 0.42 does **not** mean 42% confidence.
+
+| Cutoff tested | Which sample distances passed? |
+| --- | --- |
+| 0.40 | None |
+| **0.42** | **0.419** |
+| 0.45 | 0.419 and 0.420 |
+| 0.51 | 0.419, 0.420 and 0.450 |
+
+Only **0.42** kept the close example and rejected both borderline examples. The [matcher](web/descriptor.js) requires a distance **strictly below** the cutoff. A separate 0.51 check tests whether two selfies agree.
+
+These [tests](test/match.test.js) check the boundary. They can’t tell us how often FindMe gets real photos right. A stricter cutoff can miss genuine appearances. [Check accuracy locally](https://findme-shipmas.vercel.app/accuracy.html) with labelled photos to count false matches and missed shots.
+
+## Sponsors
+
+| Merry Shipmas London | What we used it for | Explore |
+| --- | --- | --- |
+| **Linq** · One Text Away | Linq carries the guest’s first message, consent, selfie and photo replies. FindMe checks the recipient before each delivery. | [Chat flow](lib/linq/direct.js) · [Delivery tests](test/linq-consumer.test.js) |
+| **Luxor Agent Cloud** | **Find similar shots** groups near duplicates in albums of 2–30 photos. A temporary sandbox receives comparison scores. Photos and face measurements stay out of Luxor. | [Scoring](web/similarity.js) · [Sandbox](lib/shot-groups.js) · [Tests](test/shot-groups.test.js) |
+| **Shelled AI** | We used Shelled Cloud to draft a test for revoked galleries. The old link returns a 404 while the organiser retains the original. | [Revocation test](test/events.test.js#L161-L173) |
+
+Vercel hosts the site, runs the event and messaging APIs, and stores event files in a private Blob store.
 
 ## Privacy and limits
 
-| Feature | What to expect |
+Face measurements can identify you. Matching can return the wrong person. Read the [terms](https://findme-shipmas.vercel.app/terms.html) before using FindMe.
+
+| Feature | Limits and controls |
 | --- | --- |
-| Local finder | Up to 500 files, 40 MB each. JPG, PNG, WebP and browser-playable MP4, MOV or WebM clips up to 60 seconds. Sampling every two seconds can miss brief appearances. |
-| Hosted album | Each event accepts up to 30 guest requests. Private Vercel Blob storage holds up to 500 resized photos, the optional cover and an [encrypted index](web/photo-index.js) for each photo. The organiser’s browser scans each photo once and loads the saved measurements when a selfie needs matching. It reuses them while the page stays open. Access ends after 24 hours. Storage cleanup can take longer. |
-| Browser selfie | The selfie stays on your device. Your browser [encrypts the measurements](web/private-search.js) for the organiser. These measurements can identify you. |
-| Chat selfie | Linq receives the image. After consent, FindMe downloads it, measures the face on the server and asks Linq to delete the attachment. Linq may retain media until deletion. FindMe stores the encrypted measurements and discards the selfie. |
-| Matching | The organiser can use the guest’s measurements for up to an hour. Approval or withdrawal ends access and requests deletion. Reply `STOP` to stop messages or `DELETE` to withdraw. |
-| Gallery | Anyone with the link can view it for up to an hour. **Revoke shared links** blocks album links, guest requests and personal galleries. People keep any copies they already saved. |
+| Event album | Up to 500 photos and 30 guest requests. Access ends after 24 hours. Storage cleanup can take longer. |
+| Selfie search | Matching access lasts up to one hour. Completion or withdrawal ends access and starts cleanup. |
+| Messages | Linq receives the selfie. FindMe discards its copy and requests deletion from Linq. Linq may retain the file until deletion. Send `STOP` to end messages or `DELETE` to withdraw. |
+| Results | Anyone with a results link can view it for up to one hour. **Revoke shared links** disables guest links and galleries. People keep saved copies. |
+| Local finder | Up to 500 files, 40 MB each. Use JPG, PNG, WebP or browser-playable MP4, MOV and WebM clips up to 60 seconds. Sampling every two seconds can miss brief appearances. |
 
 ## Run locally
 
-Use Node.js 22 or newer and Python 3. Tests run with simulated services.
+Use Node.js 22 or newer and Python 3. Tests simulate external services.
 
 ```sh
 npm ci
@@ -75,14 +153,16 @@ npm test
 npm run dev
 ```
 
-Open the [local finder](http://127.0.0.1:4173/finder.html). The server builds once and serves static files. Restart it after edits.
+Open the [local finder](http://127.0.0.1:4173/finder.html). The development server builds once and serves static files. Restart it after edits.
 
 <details>
-<summary>Hosted events and sponsor setup</summary>
+<summary><strong>Configure hosted events and sponsor services</strong></summary>
 
-Vercel runs `npm run build` and serves `dist`. Configure a private Blob store and set `FINDME_HOST_CODE` and `FINDME_PRIVATE_ORIGIN` on the server. Set the origin to the exact HTTPS site address without a trailing slash. The server limits new events per day. Each event has its own private organiser code. The browser resizes uploads to fit within 1,800 pixels per side. Each JPEG must fit the 3 MB limit.
+Vercel runs `npm run build` and serves `dist`. Configure a private Blob store. Set `FINDME_HOST_CODE` and `FINDME_PRIVATE_ORIGIN` on the server. Use the exact HTTPS origin without a trailing slash.
 
-Follow the [Linq setup](lib/linq/README.md#server-configuration) for messaging. For photo grouping, set `LUXOR_API_KEY` and `LUXOR_GROUPS_ENABLED=true` on the server. Each event allows three checks. The [experimental matching worker](worker/README.md) stays disabled for guest searches. Shelled Cloud was a development tool and needs no app credentials.
+The server limits new events per day. The browser resizes uploads to fit within 1,800 pixels per side. Each JPEG must fit the 3 MB limit.
+
+Follow the [Linq setup](lib/linq/README.md#server-configuration) for messaging. For photo grouping, set `LUXOR_API_KEY` and `LUXOR_GROUPS_ENABLED=true` on the server. Each event allows three checks. The [experimental sandbox matcher](worker/README.md) stays disabled for guest searches. Shelled Cloud needs no app credentials.
 
 </details>
 
