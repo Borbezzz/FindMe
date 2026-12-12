@@ -99,14 +99,19 @@ function setup() {
     invitation, cameras, approvals, sent, calls, flags, bridge, make, message, approve, fetchImpl}
 }
 
-test('JOIN uses a host invite, persists a stable camera reply, and deduplicates concurrent retries', async () => {
+test('JOIN uses a host invite, sends link-free instructions, and deduplicates concurrent retries', async () => {
   const f = setup(), m = f.message(`JOIN ${f.invitation}`)
   const results = await Promise.allSettled(Array.from({length: 6}, () => f.make().processMessage(m)))
   assert.equal(results.filter(r => r.status === 'fulfilled' && r.value === 'sent').length, 1)
   assert.equal(f.sent.size, 1)
   assert.equal(f.calls.redeem, 1)
   assert.equal(await f.make().processMessage({...m, deliveryId: randomUUID()}), 'duplicate')
-  assert.match([...f.sent.values()][0], /selfie locally/)
+  const [reply] = f.sent.values()
+  assert.match(reply, /first and last name.*I AGREE Alex Smith/)
+  assert.match(reply, /2\. Wait for our reply.*\n3\. Only then send one JPEG or PNG selfie/)
+  assert.match(reply, /on our server/)
+  assert.match(reply, /organiser's browser/)
+  assert.doesNotMatch(reply, /https?:|locally/)
   const onDisk = JSON.stringify([...f.storage.records.values()])
   for (const value of [f.invitation, f.sender, f.chatId, f.grant.grantId, [...f.cameras.values()][0].url])
     assert.equal(onDisk.includes(value), false)
@@ -319,9 +324,16 @@ async function integration() {
   const f = setup()
   const eventStore = createEventStore(f.storage)
   const signingKey = randomBytes(32)
-  let runtime
+  let runtime, cameraAccess
   const restart = () => {
     const bridge = guestBridge({store: eventStore, origin: 'https://example.invalid', signingKey, now: f.now})
+    // Exercise existing browser grants without extracting credentials from guest texts.
+    const cameraLink = bridge.cameraLink
+    bridge.cameraLink = async args => {
+      const result = await cameraLink({...args,chatOnly:false})
+      cameraAccess = Object.fromEntries(new URLSearchParams(new URL(result.url).hash.slice(1)))
+      return result
+    }
     runtime = createLinqRuntime({bridge, now: f.now, storage: f.storage, fetchImpl: f.fetchImpl,
       env: {LINQ_INBOX_KEY: f.key.toString('base64'), LINQ_API_V3_API_KEY: 'synthetic-key', FINDME_PRIVATE_ORIGIN: 'https://example.invalid'}})
   }
@@ -348,12 +360,11 @@ async function integration() {
     const {photos, requests} = await view()
     return {...host, action: 'approve', id: requests[0].id, photos, verified: true}
   }
-  const galleries = () => [...f.sent.values()].filter(text => text.includes('private gallery:'))
+  const galleries = () => [...f.sent.values()].filter(text => text.startsWith('The host approved'))
   const join = 'JOIN ' + inviteUrl
   const withSearch = async () => {
     assert.equal(await send(join), 'sent')
-    const url = new URL([...f.sent.values()].at(-1).match(/https:\/\/\S+/)[0])
-    const access = Object.fromEntries(new URLSearchParams(url.hash.slice(1)))
+    const access = cameraAccess
     const {pub} = await service({...access, action: 'view'})
     const search = await seal(host.event, pub, [Array(128).fill(0.02)])
     const guest = await service({...access, action: 'request', label: 'Synthetic', consent: true, search})
@@ -370,6 +381,8 @@ async function integration() {
   }
   const drain = async limit => assert.equal((await drainAll(runtime, limit)).failed, 0)
   return {...f, service, host, invite, inviteUrl, join, withSearch, view, info, session, queue, consume,
+    camera: () => cameraAccess,
+    gallery: async () => ({event:host.event, secret:(await info()).requests[0].release.secret}),
     send, upload, galleries, restart, failWrite, drain}
 }
 
@@ -377,8 +390,7 @@ test('real A bridge round trip: JOIN URL, selfie request, approval, late opt-in,
   const f = await integration()
   const {service, host, invite, inviteUrl, send} = f
   assert.equal(await send(`JOIN ${inviteUrl}`), 'sent')
-  const camera = new URL([...f.sent.values()][0].match(/https:\/\/\S+/)[0])
-  const cameraAccess = Object.fromEntries(new URLSearchParams(camera.hash.slice(1)))
+  const cameraAccess = f.camera()
   assert.equal((await service({...cameraAccess, action: 'view'})).role, 'invite')
   assert.equal(await send('MANUAL'), 'sent')
   assert.equal((await f.view()).requests.length, 0)
@@ -388,8 +400,8 @@ test('real A bridge round trip: JOIN URL, selfie request, approval, late opt-in,
   const approval = await f.upload()
   await service(approval)
   assert.equal(f.sent.size, 3)
-  const gallery = new URL([...f.sent.values()][2].match(/https:\/\/\S+/)[0])
-  const galleryAccess = Object.fromEntries(new URLSearchParams(gallery.hash.slice(1)))
+  assert.doesNotMatch([...f.sent.values()].join(' '), /https?:/i)
+  const galleryAccess = await f.gallery()
   assert.equal((await service({...galleryAccess, action: 'view'})).photos.length, 1)
   await service(approval)
   assert.equal(f.galleries().length, 1)
@@ -400,8 +412,7 @@ test('real A bridge round trip: JOIN URL, selfie request, approval, late opt-in,
   const late = await f.upload()
   await service(late)
   assert.equal(f.galleries().length, 2)
-  const latest = new URL(f.galleries()[1].match(/https:\/\/\S+/)[0])
-  const access = Object.fromEntries(new URLSearchParams(latest.hash.slice(1)))
+  const access = await f.gallery()
   await service({...late, photos: [...late.photos].reverse()})
   await service(late)
   await f.drain()
@@ -417,8 +428,7 @@ test('real A bridge round trip: JOIN URL, selfie request, approval, late opt-in,
   await assert.rejects(service({...galleryAccess, action: 'view'}))
   assert.equal(await send('ALERTS ON'), 'cancelled', 'STOP requires a new host invite session')
   assert.equal(await send(`JOIN ${invite.event}.${invite.secret}`), 'sent')
-  const next = new URL([...f.sent.values()].at(-1).match(/https:\/\/\S+/)[0])
-  const grant = Object.fromEntries(new URLSearchParams(next.hash.slice(1)))
+  const grant = f.camera()
   await service({...grant,action:'request',label:'Guest',search,consent:true})
   const view = await service({...host, action: 'view'})
   assert.equal(view.requests.length, 1)
@@ -813,7 +823,7 @@ test('expired linked galleries require explicit verified renewal without a new n
   await assert.rejects(f.service({...approval, renew: true}))
 })
 
-async function directFixture({privateTest=false,album=false}={}){
+async function directFixture({privateTest=false,album=false,image,downloadError=false}={}){
   const f=setup(),store=createEventStore(f.storage),origin='https://example.invalid'
   const bridge=guestBridge({store,origin,signingKey:randomBytes(32),now:f.now})
   const calls=[],direct=[],attachment=randomUUID()
@@ -821,14 +831,15 @@ async function directFixture({privateTest=false,album=false}={}){
     if(url.includes('/attachments/')){
       calls.push(options.method)
       if(options.method==='DELETE')return new Response(null,{status:204})
-      return Response.json({id:attachment,content_type:'image/jpeg',status:'complete',size_bytes:3,
+      return Response.json({id:attachment,content_type:'image/jpeg',status:'pending',size_bytes:image?.length??3,
         download_url:'https://cdn.linqapp.com/photo.jpg'})
     }
     if(url==='https://cdn.linqapp.com/photo.jpg'){
       assert.equal(options.headers,undefined)
       assert.equal(options.redirect,'error')
       calls.push('download')
-      return new Response(Uint8Array.of(1,2,3))
+      if(downloadError)return new Response(null,{status:503})
+      return new Response(image??Uint8Array.of(1,2,3))
     }
     if(options.method==='POST')direct.push(...JSON.parse(options.body).message.parts.filter(p=>p.type==='media'))
     return f.fetchImpl(url,options)
@@ -836,7 +847,7 @@ async function directFixture({privateTest=false,album=false}={}){
   const client=linqClient({apiKey:'synthetic',key:f.key,fetchImpl})
   const query=Float32Array.from({length:128},(_,i)=>i/500)
   const consumer=createConsumer({store:f.store,bridge,key:f.key,now:f.now,client,origin,
-    recognise:async bytes=>{assert.equal(bytes.length,3);return query.slice()}})
+    recognise:image?undefined:async bytes=>{assert.equal(bytes.length,3);return query.slice()}})
   const service=events(store,'test',f.now,{notifyApproved:consumer.notifyApproved,revoke:consumer.revoke})
   const host=await service({action:'create',code:'test',name:'Sample'})
   const keys=await createHostKeys(host)
@@ -851,14 +862,14 @@ async function directFixture({privateTest=false,album=false}={}){
   const photo=()=>{f.tick();return f.message('',{parts:[{type:'media',id:attachment}]})}
   await send('JOIN '+invite.event+'.'+invite.secret)
   const call=(action,fields={})=>service({...host,action,...fields})
-  return {...f,send,call,photo,consumer,calls,direct,bridge,host,query,jpeg}
+  return {...f,send,call,photo,consumer,calls,direct,bridge,host,query,jpeg,join:'JOIN '+invite.event+'.'+invite.secret}
 }
 
 test('one consented attachment becomes an encrypted request and only the approved shot reaches chat',async()=>{
   const f=await directFixture()
   await f.consumer.processMessage(f.photo())
   assert.deepEqual(f.calls,[])
-  await f.send('I AGREE Jo')
+  await f.send('I AGREE Jo Smith')
   const msg=f.photo()
   assert.equal(await f.consumer.processMessage(msg),'sent')
   assert.equal(await f.consumer.processMessage(msg),'duplicate')
@@ -866,7 +877,7 @@ test('one consented attachment becomes an encrypted request and only the approve
   const {requests,photos}=await f.call('view')
   assert.equal(requests.length,1)
   const [{id,label,direct,auto}]=requests
-  assert.equal(label,'Jo')
+  assert.equal(label,'Jo Smith')
   assert.equal(direct,true)
   assert.equal(auto,false)
   const {keys,search}=await f.call('search',{id})
@@ -886,7 +897,7 @@ test('one consented attachment becomes an encrypted request and only the approve
 test('only an explicitly provisioned single-photo phone test can auto-approve a direct request',async()=>{
   const f=await directFixture({privateTest:true})
   assert.match([...f.sent.values()][0],/sends a match automatically/)
-  await f.send('I AGREE Test')
+  await f.send('I AGREE Test Guest')
   await f.consumer.processMessage(f.photo())
   const {requests,photos,testOnly}=await f.call('view')
   assert.equal(testOnly,true)
@@ -901,7 +912,7 @@ test('only an explicitly provisioned single-photo phone test can auto-approve a 
 test('stale consent, duplicate images and STOP never authorise downloads',async()=>{
   for(const which of ['expired','multiple','stopped']){
     const f=await directFixture()
-    await f.send('I AGREE Guest')
+    await f.send('I AGREE Guest Smith')
     if(which==='expired')f.tick(601000)
     if(which==='stopped')await f.send('STOP')
     const image=f.photo()
@@ -911,23 +922,81 @@ test('stale consent, duplicate images and STOP never authorise downloads',async(
   }
 })
 
-test('a chat release attaches up to three photos and links to all approved shots',async()=>{
+test('a chat release delivers all approved photos in batches without a link',async()=>{
   const f=await directFixture({album:true})
   assert.match([...f.sent.values()][0],/host checks photos/)
   for(let i=0;i<3;i++)await f.call('upload',{consent:true,jpeg:f.jpeg.toString('base64')})
-  await f.send('I AGREE Jo')
+  await f.send('I AGREE Jo Smith')
   await f.consumer.processMessage(f.photo())
   const {requests,photos}=await f.call('view')
   assert.equal(photos.length,4)
   await f.call('approve',{id:requests[0].id,photos,verified:true})
   const reply=[...f.sent.values()].at(-1)
   assert.match(reply,/The host approved 4 photos/)
-  const link=new URL(reply.match(/https:[^\s]+/)[0])
-  const gallery=Object.fromEntries(new URLSearchParams(link.hash.slice(1)))
-  assert.deepEqual((await f.call('view',gallery)).photos,photos)
+  assert.match(reply,/Reply MORE 2/)
   assert.equal(new Set(f.direct.map(m=>m.url)).size,3)
   assert.equal(f.direct.length,3)
+  await f.send('MORE 2')
+  assert.equal(new Set(f.direct.map(m=>m.url)).size,4)
+  assert.equal(f.direct.length,4)
+  assert.doesNotMatch([...f.sent.values()].join(' '),/https?:/i)
+  assert.doesNotMatch([...f.sent.values()].at(-1),/Reply MORE/)
+  await f.send('MORE 3')
+  assert.equal(f.direct.length,4)
   f.tick(600001)
   await assert.rejects(f.bridge.media(new URL(f.direct[0].url).searchParams.get('photo')))
-  assert.deepEqual((await f.call('view',gallery)).photos,photos)
+  await f.send('MORE 2')
+  assert.equal(f.direct.length,4)
+  assert.match([...f.sent.values()].at(-1),/expired/)
+})
+
+test('a first name alone and a photo dated before confirmation cannot authorise a download',async()=>{
+  const f=await directFixture()
+  for(const input of ['I AGREE', 'I AGREE Jo', 'I AGREE Jo 123']){
+    await f.send(input)
+    assert.match([...f.sent.values()].at(-1), /both names/)
+    await f.consumer.processMessage(f.photo())
+    assert.deepEqual(f.calls,[])
+  }
+  f.flags.beforeLookup = () => f.tick(5000)
+  await f.send('I agree  Zoë   de la Cruz')
+  assert.match([...f.sent.values()].at(-1), /selfie now/)
+  const early=f.photo()
+  early.createdAt-=2000
+  await f.consumer.processMessage(early)
+  assert.match([...f.sent.values()].at(-1), /Wait for our reply/)
+  assert.deepEqual(f.calls,[])
+  await f.consumer.processMessage(f.photo())
+  assert.deepEqual(f.calls,['GET','download','DELETE'])
+  assert.equal((await f.call('view')).requests[0].label,'Zoë de la Cruz')
+  assert.doesNotMatch([...f.sent.values()].join(' '),/https?:/)
+})
+
+test('repeat JOIN and expired selfie windows give a usable next step',async()=>{
+  const f=await directFixture()
+  await f.send(f.join)
+  assert.match([...f.sent.values()].at(-1), /first and last name/)
+  f.tick(601000)
+  await f.send('I AGREE Jo Smith')
+  assert.match([...f.sent.values()].at(-1), /JOIN message again/)
+  await f.send(f.join)
+  await f.send('I AGREE Jo Smith')
+  await f.consumer.processMessage(f.photo())
+  assert.deepEqual(f.calls,['GET','download','DELETE'])
+  assert.doesNotMatch([...f.sent.values()].join(' '),/https?:/)
+})
+
+test('a complete JPEG reaches the real face model and a missing face gets a distinct retry',async()=>{
+  const {default:sharp}=await import('sharp')
+  const image=await sharp({create:{width:320,height:320,channels:3,background:'white'}}).jpeg().toBuffer()
+  for(const downloadError of [false,true]){
+    const f=await directFixture({image,downloadError})
+    await f.send('I AGREE Alex Smith')
+    await f.consumer.processMessage(f.photo())
+    assert.deepEqual(f.calls,['GET','download','DELETE'])
+    const reply=[...f.sent.values()].at(-1)
+    assert.match(reply,downloadError?/download your selfie/:/clear close-up/)
+    assert.match(reply,/Wait for our reply/)
+    assert.equal((await f.call('view')).requests.length,0)
+  }
 })

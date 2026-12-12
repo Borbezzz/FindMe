@@ -127,3 +127,15 @@ test('a new JOIN after STOP does not revive an old camera link or accept a delay
   await assert.rejects(call({...parse(camera.url),action:'view'}))
   await assert.rejects(b.redeemGuest(join))
 })
+
+test('chat-only JOIN opens a short capture window without a browser credential',async()=>{
+  const {bridge,join,files,h,now}=await setup()
+  const grant=await bridge.redeemGuest(join)
+  const args={...grant,operationId:'chat-window',chatOnly:true}
+  const window=await bridge.cameraLink(args)
+  assert.equal(window.url,undefined)
+  assert.equal(window.expiresAt,now()+600000)
+  assert.equal(JSON.parse(files.get(h.event+'/info').data).grants[0].camera.hash,undefined)
+  await assert.rejects(bridge.cameraLink({...args,chatOnly:false}))
+  assert.ok((await bridge.capture({...grant,operationId:'direct'})).pub)
+})

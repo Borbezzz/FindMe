@@ -314,3 +314,21 @@ test('attachment reads reject foreign URLs and oversize streams before processin
     assert.equal(downloads,host==='cdn.linqapp.com'?1:0)
   }
 })
+
+test('Linq upload status alone does not reject a complete inbound JPEG', async () => {
+  const {attachments}=await import('../lib/linq/attachments.js')
+  const id='11111111-1111-4111-9111-111111111111'
+  for (const status of ['pending',undefined,'failed']) {
+    let downloads=0
+    const client=attachments({apiKey:'synthetic',fetchImpl:async (url,opts)=>{
+      if (opts.method==='GET') return Response.json({id,status,content_type:'image/jpeg',size_bytes:3,
+        download_url:'https://cdn.linqapp.com/photo'})
+      downloads++
+      return new Response(Uint8Array.of(255,216,255))
+    }})
+    const read=client.read(id,async()=>{})
+    if(status==='failed') await assert.rejects(read,/invalid_attachment/)
+    else assert.equal((await read).length,3)
+    assert.equal(downloads,status==='failed'?0:1)
+  }
+})

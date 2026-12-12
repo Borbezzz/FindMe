@@ -32,11 +32,11 @@ Guests can open the link directly or paste it into **Find my photos** on the hom
 
 *We used a sample event and the site's cover image to keep guest photos private.*
 
-**By message** · The Linq sandbox accepts one registered test phone. Use **Copy text message link** to share a direct route to Messages, or choose **Start by text** on the album page. Send the prepared `JOIN` message. It tells FindMe which event to search. If the draft is empty, use **Copy JOIN message**. Read the reply. If you agree, send `I AGREE Jo` with your own name. Wait for confirmation, then send one JPEG or PNG selfie by iMessage or MMS. SMS alone carries text.
+**By message** · The Linq sandbox accepts one registered test phone. Use **Copy text message link** to share a direct route to Messages, or choose **Start by text** on the album page. Send the prepared `JOIN` message. It tells FindMe which event to search. If the draft is empty, use **Copy JOIN message**. Read the reply. If you agree, send `I AGREE Alex Smith` with your own first and last name in one text. Wait for FindMe to ask for a selfie. Only then send one JPEG or PNG by iMessage or MMS without a caption. SMS alone carries text.
 
 **In the browser** · Anyone with an invitation can choose **Use a selfie in this browser**. Enter a name the organiser knows, select one or two selfies and consent to matching. Leave the request open to see the results.
 
-The organiser’s browser compares new requests with the saved album index. It also checks new photos against active requests. The organiser verifies the guest in person and selects the shots to release. A chat request gets up to three photos in Messages and a private link to the full selection. Guests can download individual files or a ZIP.
+The organiser’s browser compares new requests with the saved album index. It also checks new photos against active requests. The organiser verifies the guest in person and selects the shots to release. Messages delivers up to three photos at a time without a website link. For more photos, reply `MORE 2`, then `MORE 3` as prompted within ten minutes of approval. Browser guests can download individual files or a ZIP.
 
 A separate one-photo test can send a match automatically to the registered phone. Regular events require approval for personal selections. Our automated tests simulate Linq. The full selfie exchange still needs a real phone test.
 

@@ -355,7 +355,7 @@ action('share',async()=>{
   if(request){
     const renew=renewing()
     const effect=renew?'Renew the expired gallery for up to one hour? You’ll get a new link to share privately. No alert will be sent.':'This replaces any previous selection.'
-    if(!confirm('Have you verified '+request.label+' in person and checked every selected photo? '+(request.direct?'Linq will send up to three photos and a link to the full selection. Delivered copies can be saved. ':'')+effect))return
+    if(!confirm('Have you verified '+request.label+' in person and checked every selected photo? '+(request.direct?'Linq sends up to three photos at a time. Guests can request the rest in chat. Delivered copies can be saved. ':'')+effect))return
     const result=await api('approve',{id:request.id,photos:[...selected],verified:true,renew})
     await view()
     if(result.renewal){

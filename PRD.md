@@ -38,9 +38,9 @@ Each side owns 10 estimated effort points. These estimates guide ownership, not 
 
 | A · @Borbezzz | Points | B · @Syanhlu | Points |
 |---|---:|---|---:|
-| Capture, quality checks, optional second angle | 3 | Verified JOIN and private camera link, deduplication | 3 |
+| Capture, quality checks, optional second angle | 3 | Verified JOIN and selfie prompt, deduplication | 3 |
 | Encrypted measurements, expiry and revocation | 3 | Isolated vector comparison and redacted Luxor proof | 3 |
-| Local indexing, ranking and manual approval | 2 | Approved links, explicit late opt-in, STOP and DELETE | 2 |
+| Local indexing, ranking and manual approval | 2 | Approved photos, explicit late opt-in, STOP and DELETE | 2 |
 | Evaluation, integration and rollout | 2 | UK device tests, failures and model review | 2 |
 
 A owns `web/`, `api/event.js`, `lib/events.js`, deployment and the shared interfaces. B owns `api/linq.js`, `lib/linq/`, `worker/` and related tests. Branch from current main. Submit small pull requests. Coordinate contract changes on issue 1. Never commit participant data, provider secrets or raw payloads.
@@ -48,10 +48,10 @@ A owns `web/`, `api/event.js`, `lib/events.js`, deployment and the shared interf
 ## Intended guest experience
 
 1. The host shares the album link or QR code. Anyone with it can browse current and future photos. Only the organiser can upload photos. Old request links and the private phone test retain their original limits.
-2. The guest can send the prepared JOIN message or open the invitation directly. In chat, wait for consent and a name before accepting one photo. The browser also offers local capture.
-3. Ask for consent before processing a selfie locally. Accept one face. Reject zero, several, blurred or unreadable faces with a plain retry instruction.
+2. The guest can send the prepared JOIN message or open the invitation directly. In chat, require `I AGREE` and both names in one message. Accept one photo only after the confirmation reply. The browser also offers local capture.
+3. With consent, measure chat selfies on the server and browser selfies on the guest device. Accept one face. Reject zero, several, blurred or unreadable faces with a plain retry instruction.
 4. Verify entitlement separately from facial similarity. For the pilot, the host verifies the guest in person and checks selections. An uploaded picture alone cannot verify a guest.
-5. Reply with up to three approved photos for chat requests and a link to the full selection. If delivery supports text only, offer the private browser link. Send no media to group chats.
+5. Deliver up to three approved photos per chat reply. Offer additional batches by text without web links. Send no media to group chats.
 6. On no results, offer another selfie or opt-in alerts. Explain when an event closes. Keep notifications off until requested.
 7. STOP cancels alerts immediately. DELETE cancels work, removes the query and revokes its links. Explain that copies already saved on a phone remain there.
 
@@ -67,7 +67,7 @@ Use server-side modules. Only Linq's verified callback reaches B's public endpoi
 | B · findCandidates | job ID, model, query and asset vectors with explicit permission | Ranked opaque asset IDs and distances only |
 | A · queueReview | grant, job ID, candidate IDs | Host review request. Never publish automatically |
 | A · issueGallery | host approval, grant, selected IDs | Revocable link to that subset only |
-| B · deliver | delivery ID, chat ID, gallery link and count | One private reply per approved batch |
+| B · deliver | delivery ID, chat ID, approved photos and count | One private reply per approved batch |
 | A + B · erase | scoped grant or host request | Close access immediately. Retry physical deletion on failure |
 
 Use stable delivery IDs to deduplicate retries. Validate provider signatures against the original request bytes before parsing. Fetch one eligible attachment only after explicit consent in a verified private chat. Request deletion after processing. Return the same unavailable response for unknown and expired grants.
@@ -101,7 +101,7 @@ Pilot targets are goals, not measured claims. Test ten consenting guests across 
 
 ## Evidence for the hackathon
 
-- **Linq** — Capture a real private incoming message, camera link, approved gallery reply and second upload. Verify the actual UK device path. Record a fallback for unsupported attachments.
+- **Linq** — Capture a real private incoming message, selfie prompt, approved photos and second upload. Verify the actual UK device path. Record a fallback for unsupported attachments.
 - **Shelled AI** — Use it for a reviewed host feature or tests. Keep the resulting change and build evidence. Provide the required private three-line feedback directly to the organisers.
 - **Luxor** — Execute real work in a sandbox. Keep a redacted run reference and reproducible code or live proof. Check credit and billing terms before enabling paid processing.
 - **General** — Publish a usable public demo. Complete the two outgoing and two incoming feedback checks. Document one change based on that feedback. Separate peer testers from outside users. The builder handles final submission.
