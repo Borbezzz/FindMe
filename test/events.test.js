@@ -151,3 +151,18 @@ test('only the encrypted search can be retrieved for one hour, including after a
   assert.equal(files.size,1)
   await assert.rejects(call({...invite,action:'view'}))
 })
+
+// Adapted from Shelled Cloud's FindMe Gallery Privacy Tests, using our existing store fixture.
+test('revoking a shared gallery blocks the original photo request and preserves host access',async()=>{
+  const {call}=fixture()
+  const host=await call(create)
+  await call({...host,...upload})
+  const [id]=(await call({...host,action:'view'})).photos
+  const shared=await call({...host,action:'share',photos:[id]})
+  const read={action:'photo',event:shared.event,secret:shared.secret,id}
+  const before=await call(read)
+  assert.deepEqual(before,Buffer.from(upload.jpeg,'base64'))
+  await call({...host,action:'revoke'})
+  await assert.rejects(call(read),{status:404})
+  assert.deepEqual(await call({...host,action:'photo',id}),before)
+})

@@ -46,6 +46,8 @@ async function api(action,body={}){
 }
 function displayLink(data,message){
   el('url').value=link(data)
+  el('lineNote').hidden=!data.line
+  el('lineNote').textContent=data.line?'Guests can text JOIN with this link to '+data.line+(data.sandbox?' (test phone only).':'.'):''
   el('kind').textContent=message
   QRCode.toCanvas(el('qr'),el('url').value,{width:240,margin:4})
   el('saveQR').onclick=()=>saveFile(el('qr').toDataURL(),'FindMe-invite.png')
@@ -72,6 +74,11 @@ async function view(){
     guest:event.photos.length?'Your host has shared these photos.':event.until?'Your selection is no longer available.':'Waiting for host review. This page checks for photos every 15 seconds for 10 minutes.',
     host:'Your private host page',upload:'Send photos to the host. This link only accepts uploads.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
   if(event.role==='invite'){
+    if(event.line){
+      el('sms').href='sms:'+event.line+'?body='+encodeURIComponent('JOIN '+auth.event+'.'+auth.secret)
+      el('smsHint').textContent=(event.sandbox?'Linq test phone only. ':'')+'Your messaging app will open. Send the invitation, never a selfie.'
+      reveal('byText')
+    }
     hostPublicKey=event.pub
     reveal('request')
     if(!hostPublicKey||!crypto.subtle){

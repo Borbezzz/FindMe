@@ -243,3 +243,47 @@ test('enabled consumer is required and consumer failure retries the durable deli
   assert.equal(storage.writes, 1)
   assert.equal(count, 2)
 })
+
+test('a sandbox only accepts its test sender and never counts them, including after promotion', async () => {
+  const hash = createHmac('sha256',inboxKey).update('findme:sender:guest@example.invalid').digest('hex')
+  const settings = {...env,LINQ_MODE:'sandbox',LINQ_CONSUMER_ENABLED:'true'}
+  const join = fixture()
+  join.data.parts[0].value = 'JOIN '+'1'.repeat(48)+'.'+'2'.repeat(48)
+  const raw = Buffer.from(JSON.stringify(join))
+  let sends=0, counts=0, outcome='sent'
+  const handler = createLinqHandler({env:settings,now:()=>clock,
+    enqueue:async()=> 'queued',consumer:{async consume(){sends++;return outcome}},
+    track:async()=>{counts++;throw new Error('offline')}})
+  assert.equal((await invoke(handler,raw)).body.status,'ignored')
+  assert.equal(sends,0)
+  settings.LINQ_TEST_SENDER_HASH=hash
+  assert.equal((await invoke(handler,raw)).statusCode,200)
+  settings.LINQ_MODE='live'
+  await invoke(handler,raw)
+  assert.equal(sends,2)
+  assert.equal(counts,0)
+  settings.LINQ_TEST_SENDER_HASH='0'.repeat(64)
+  outcome='duplicate'
+  await invoke(handler,raw)
+  outcome='sent'
+  await invoke(handler)
+  assert.equal(counts,0)
+  assert.equal((await invoke(handler,raw)).statusCode,200)
+  assert.equal(counts,1)
+})
+
+test('Shipmas receives only the keyed person ID after a live interaction', async()=>{
+  const {trackShipmasUser}=await import('../lib/linq/shipmas.js')
+  const cfg={VERCEL_ENV:'production', LINQ_MODE:'live', MS_INGEST_KEY:' private '}
+  const calls=[]
+  const send=async(url,options)=>{calls.push([url,options]);throw new Error('offline')}
+  await trackShipmasUser('synthetic', {...cfg,LINQ_MODE:'sandbox'}, send)
+  await trackShipmasUser('',cfg,send)
+  await trackShipmasUser(' synthetic ',cfg,send)
+  assert.equal(calls.length,1)
+  const [url,opts]=calls[0]
+  assert.equal(url,'https://app.merryshipmas.com/api/v1/public/users')
+  assert.equal(opts.redirect,'error')
+  const id=createHmac('sha256','private').update('findme-35771e:linq:synthetic').digest('hex').slice(0,24)
+  assert.deepEqual(JSON.parse(opts.body),{project_id:'findme-35771e',channel:'linq',hashed_person_id:'u_'+id})
+})

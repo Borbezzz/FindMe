@@ -1,10 +1,14 @@
 import {decodeKey, parseInbound, readRawBody, verifyWebhook, WebhookError} from '../lib/linq/webhook.js'
 import {enqueueMessage} from '../lib/linq/inbox.js'
-import {createPreviewRuntime} from '../lib/linq/preview.js'
+import {createDeploymentRuntime} from '../lib/linq/deployment.js'
+
+import {digest} from '../lib/linq/store.js'
+import {command} from '../lib/linq/consumer.js'
+import {trackShipmasUser} from '../lib/linq/shipmas.js'
 
 export const config = {api: {bodyParser: false}}
 
-export function createLinqHandler({env = process.env, now = Date.now, enqueue = enqueueMessage, consumer} = {}) {
+export function createLinqHandler({env = process.env, now = Date.now, enqueue = enqueueMessage, consumer, track = trackShipmasUser} = {}) {
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store')
     if (req.method !== 'POST') {
@@ -27,10 +31,17 @@ export function createLinqHandler({env = process.env, now = Date.now, enqueue = 
       const deliveryId = verifyWebhook(raw, req.headers, signingKey, receivedAt)
       const message = parseInbound(raw, deliveryId, receivedAt)
       if (!message) return res.status(200).json({status: 'ignored'})
+      const testSender = digest(inboxKey, 'sender', message.sender) === env.LINQ_TEST_SENDER_HASH
+      if (env.LINQ_MODE === 'sandbox' && !testSender) return res.status(200).json({status: 'ignored'})
       const status = await enqueue(message, inboxKey, receivedAt)
       // Await the durable consumer. A failure requests provider retry; a retry
       // resumes the same inbox/outbox with the same outgoing idempotency key.
-      if (env.LINQ_CONSUMER_ENABLED === 'true') await consumer.consume(message.deliveryId)
+      if (env.LINQ_CONSUMER_ENABLED === 'true') {
+        const outcome = await consumer.consume(message.deliveryId)
+        if (outcome === 'sent' && !testSender && env.LINQ_MODE === 'live' && command(message.parts).kind === 'join') {
+          await track(message.sender, env).catch(() => {})
+        }
+      }
       return res.status(200).json({status})
     } catch (error) {
       if (error instanceof WebhookError)
@@ -44,7 +55,7 @@ export function createLinqHandler({env = process.env, now = Date.now, enqueue = 
 
 export default async function handler(req, res) {
   try {
-    const consumer = process.env.LINQ_CONSUMER_ENABLED === 'true' ? createPreviewRuntime() : undefined
+    const consumer = process.env.LINQ_CONSUMER_ENABLED === 'true' ? createDeploymentRuntime() : undefined
     return await createLinqHandler({consumer})(req, res)
   } catch {
     res.setHeader('Cache-Control', 'private, no-store')

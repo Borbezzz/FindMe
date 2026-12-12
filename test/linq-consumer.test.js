@@ -9,7 +9,7 @@ import {createEventStore} from '../lib/event-store.js'
 import {enqueueMessage, inboxPath, openMessage, purgeInbox, readMessage, scrubMessage} from '../lib/linq/inbox.js'
 import {guestBridge} from '../lib/guest-bridge.js'
 import {events} from '../lib/events.js'
-import {createPreviewRuntime} from '../lib/linq/preview.js'
+import {createDeploymentRuntime} from '../lib/linq/deployment.js'
 
 function memoryBlob() {
   const records = new Map()
@@ -307,10 +307,10 @@ test('durable approval dispatch retries on a fresh runtime after a provider outa
   assert.deepEqual(await runtime().drain(), {processed: 0, failed: 0})
 })
 
-test('preview composition refuses production, missing consented configuration and disabled ingress', () => {
+test('deployment refuses implicit production, missing consented configuration and disabled ingress', () => {
   for (const env of [{}, {VERCEL_ENV: 'production', LINQ_CONSUMER_ENABLED: 'true', LINQ_INGRESS_ENABLED: 'true'},
     {VERCEL_ENV: 'preview', LINQ_CONSUMER_ENABLED: 'true'}])
-    assert.throws(() => createPreviewRuntime(env), /preview_disabled/)
+    assert.throws(() => createDeploymentRuntime(env), /messaging_disabled/)
 })
 
 async function integration() {
