@@ -1,3 +1,4 @@
+import {scorePhotos} from './similarity.js'
 import {convert} from './photo.js'
 import QRCode from 'qrcode'
 import {zipSync} from 'fflate'
@@ -142,6 +143,9 @@ async function view(){
   tell('')
   if(host){
     for(const {tile} of images.values())tile.disabled=false
+    el('compare').hidden=images.size<2||!event.groupChecks
+    el('group').disabled=false
+    el('groupNote').textContent='Luxor compares scores only. Your photos and face data stay out of this check.'
     renderRequests(event.requests)
     update()
   }
@@ -170,6 +174,27 @@ action('add',async e=>{
   if(!el('host').hidden)await view()
 },'onsubmit')
 action('refresh',view)
+action('group',async()=>{
+  const note=el('groupNote')
+  const tiles=Array.from(images.values(),entry=>entry.tile)
+  note.textContent='Checking similar shots…'
+  try{
+    const scores=await scorePhotos(tiles)
+    const {groups,remaining}=await api('group',{photos:[...images.keys()],scores})
+    for(const tile of tiles)tile.querySelector('.shotGroup')?.remove()
+    groups.forEach((group,i)=>group.forEach((index,j)=>{
+      const label=document.createElement('span')
+      label.className='shotGroup'
+      label.textContent='Set '+(i+1)+(j===0?' · Top contrast':'')
+      tiles[index].append(label)
+    }))
+    note.textContent=groups.length?'Photos with the same set number look alike. Your selection is unchanged.':'No similar shots found.'
+    el('group').disabled=true
+    if(!remaining)note.textContent+=' All three checks used.'
+  }catch(error){
+    note.textContent=error.message
+  }
+})
 action('share',async()=>{
   if(request){
     const renew=renewing()

@@ -166,3 +166,21 @@ test('revoking a shared gallery blocks the original photo request and preserves 
   await assert.rejects(call(read),{status:404})
   assert.deepEqual(await call({...host,action:'photo',id}),before)
 })
+
+test('only the host can spend up to three grouping checks on the current album',async()=>{
+  const {files,call}=fixture()
+  const host=await call(create)
+  await call({...host,...upload})
+  await call({...host,...upload})
+  const {photos,contributor}=await call({...host,action:'view'})
+  let runs=0
+  const run=events({async read(p){return files.get(p)},async write(p,b){files.set(p,{data:Buffer.from(b),tag:1})}},
+    'test-code',()=>10,{group:async scores=>{runs++;assert.deepEqual(Object.keys(scores),['contrast','differences']);return [[0,1]]}})
+  const job={...host,action:'group',photos,scores:{contrast:[10,1],differences:[2],secret:'ignore'}}
+  await assert.rejects(run({...job,secret:contributor}),{status:404})
+  await assert.rejects(run({...job,photos:[...photos].reverse()}),{status:409})
+  await assert.rejects(run({...job,scores:{}}),{status:400})
+  for(let i=2;i>=0;i--)assert.deepEqual(await run(job),{groups:[[0,1]],remaining:i})
+  await assert.rejects(run(job),{status:429})
+  assert.equal(runs,3)
+})
