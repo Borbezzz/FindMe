@@ -10,7 +10,7 @@ import {drainEventFiles} from '../lib/event-cleanup.js'
 import {createHostKeys, seal} from '../web/private-search.js'
 import {enqueueMessage, inboxPath, openMessage, purgeInbox, readMessage, scrubMessage} from '../lib/linq/inbox.js'
 import {guestBridge} from '../lib/guest-bridge.js'
-import {events} from '../lib/events.js'
+import {events, recoverApprovals} from '../lib/events.js'
 import {createDeploymentRuntime} from '../lib/linq/deployment.js'
 
 function memoryBlob() {
@@ -835,7 +835,7 @@ test('expired linked galleries require explicit verified renewal without a new n
 async function directFixture({privateTest=false,album=false,image,downloadError=false}={}){
   const f=setup(),store=createEventStore(f.storage),origin='https://example.invalid'
   const bridge=guestBridge({store,origin,signingKey:randomBytes(32),now:f.now})
-  const calls=[],direct=[],attachment=randomUUID()
+  const calls=[],direct=[],batches=[],attachment=randomUUID()
   const fetchImpl=async(url,options)=>{
     if(url.includes('/attachments/')){
       calls.push(options.method)
@@ -850,7 +850,18 @@ async function directFixture({privateTest=false,album=false,image,downloadError=
       if(downloadError)return new Response(null,{status:503})
       return new Response(image??Uint8Array.of(1,2,3))
     }
-    if(options.method==='POST')direct.push(...JSON.parse(options.body).message.parts.filter(p=>p.type==='media'))
+    if(options.method==='POST'){
+      const {parts,idempotency_key:id}=JSON.parse(options.body).message
+      const photos=parts.filter(p=>p.type==='media')
+      if(photos.length){
+        batches.push({id,size:photos.length})
+        if(!f.sent.has(id)&&!f.flags.failPost)direct.push(...photos)
+        if(f.flags.loseBatch===batches.length)f.flags.lostResponse=true
+        const response=await f.fetchImpl(url,options)
+        await f.flags.afterBatch?.()
+        return response
+      }
+    }
     return f.fetchImpl(url,options)
   }
   const client=linqClient({apiKey:'synthetic',key:f.key,fetchImpl})
@@ -871,7 +882,7 @@ async function directFixture({privateTest=false,album=false,image,downloadError=
   const photo=()=>{f.tick();return f.message('',{parts:[{type:'media',id:attachment}]})}
   await send('JOIN '+invite.event+'.'+invite.secret)
   const call=(action,fields={})=>service({...host,action,...fields})
-  return {...f,send,call,photo,consumer,calls,direct,bridge,host,eventStore:store,query,jpeg,join:'JOIN '+invite.event+'.'+invite.secret}
+  return {...f,send,call,photo,consumer,calls,direct,batches,bridge,host,eventStore:store,query,jpeg,join:'JOIN '+invite.event+'.'+invite.secret}
 }
 
 test('one consented attachment becomes an encrypted request and only the approved shot reaches chat',async()=>{
@@ -997,7 +1008,7 @@ test('automatic chat delivery excludes loose matches from the same album',async(
   library.clear()
 })
 
-test('a chat search automatically returns matching photos in batches without a link',async()=>{
+test('a chat search sends all four photos in one message without a link or MORE prompt',async()=>{
   const f=await directFixture({album:true})
   assert.match([...f.sent.values()][0],/matching photos here automatically/)
   for(let i=0;i<3;i++)await f.call('upload',{consent:true,jpeg:f.jpeg.toString('base64')})
@@ -1017,24 +1028,64 @@ test('a chat search automatically returns matching photos in batches without a l
   assert.deepEqual((await f.call('view')).requests,[])
   const reply=[...f.sent.values()].at(-1)
   assert.match(reply,/FindMe matched 4 photos/)
-  assert.match(reply,/\n\nReply MORE 2/)
-  assert.doesNotMatch(reply,/https?:/)
-  assert.equal(new Set(f.direct.map(m=>m.url)).size,3)
-  assert.equal(f.direct.length,3)
-  await f.send('MORE 2')
+  assert.doesNotMatch(reply,/MORE|https?:/)
+  assert.deepEqual(f.batches.map(b=>b.size),[4])
   assert.equal(new Set(f.direct.map(m=>m.url)).size,4)
-  assert.equal(f.direct.length,4)
   checkMessageLinks(f.sent)
-  assert.doesNotMatch([...f.sent.values()].at(-1),/Reply MORE/)
   await f.send('HELP')
   assert.match([...f.sent.values()].at(-1), /search is complete/)
-  await f.send('MORE 3')
+  await f.send('MORE 2')
   assert.equal(f.direct.length,4)
   f.tick(600001)
   await assert.rejects(f.bridge.media(new URL(f.direct[0].url).searchParams.get('photo')))
-  await f.send('MORE 2')
-  assert.equal(f.direct.length,4)
-  assert.match([...f.sent.values()].at(-1),/expired/)
+})
+
+async function largeSearch(count){
+  const f=await directFixture({album:true})
+  for(let i=1;i<count;i++)await f.call('upload',{consent:true,jpeg:f.jpeg.toString('base64')})
+  await f.send('I AGREE Test Guest')
+  await f.consumer.processMessage(f.photo())
+  const result=await matchChat(f,true)
+  return {...f,result}
+}
+
+test('the 40 URL limit splits large releases automatically, in match order',async()=>{
+  for(const [size,expected] of [[40,[40]],[46,[40,6]],[81,[40,40,1]]]){
+    const f=await largeSearch(size)
+    await f.call('albumResult',f.result)
+    assert.deepEqual(f.batches.map(b=>b.size),expected)
+    assert.equal(new Set(f.batches.map(b=>b.id)).size,expected.length)
+    assert.deepEqual(f.direct.map(m=>new URL(m.url).searchParams.get('photo').split('.')[3]),f.result.photos)
+    for(const {id} of f.batches)assert.doesNotMatch(f.sent.get(id),/MORE|https?:/)
+    checkMessageLinks(f.sent)
+    if(size===46)assert.match([...f.sent.values()].at(-1),/Photos 41–46 of 46/)
+  }
+})
+
+test('a lost second reply retries only that batch with the same key, then sends the rest',async()=>{
+  const f=await largeSearch(81)
+  f.flags.loseBatch=2
+  await f.call('albumResult',f.result)
+  assert.deepEqual(f.batches.map(b=>b.size),[40,40])
+  await recoverApprovals(f.eventStore,f.host.event,f.now,f.consumer.notifyApproved)
+  assert.deepEqual(f.batches.map(b=>b.size),[40,40,40,1])
+  assert.equal(f.batches[1].id,f.batches[2].id)
+  assert.equal(f.direct.length,81)
+  assert.equal(new Set(f.direct.map(m=>m.url)).size,81)
+})
+
+test('STOP, DELETE, expiry and revocation each block the next batch',async()=>{
+  for(const command of ['STOP','DELETE','expiry','revoke']){
+    const f=await largeSearch(41)
+    f.flags.afterBatch=async()=>{
+      if(command==='expiry')f.tick(600001)
+      else if(command==='revoke')await f.call('revoke')
+      else await f.send(command)
+    }
+    await f.call('albumResult',f.result)
+    assert.deepEqual(f.batches.map(b=>b.size),[40])
+    await assert.rejects(f.bridge.media(new URL(f.direct[0].url).searchParams.get('photo')))
+  }
 })
 
 test('a JOIN-only chat gets exactly one no-match reply, and STOP or DELETE blocks results in flight',async()=>{

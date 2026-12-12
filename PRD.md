@@ -51,7 +51,7 @@ A owns `web/`, `api/event.js`, `lib/events.js`, deployment and the shared interf
 2. The guest can send the prepared JOIN message or open the invitation directly. In chat, require `I AGREE` and both names in one message. Accept one photo only after the confirmation reply. The browser also offers local capture.
 3. With consent, measure chat selfies on the server and browser selfies on the guest device. Accept one face. Reject zero, several, blurred or unreadable faces with a plain retry instruction.
 4. Check the invitation and active request before sending results. Similarity cannot prove identity. Share albums only with the consent of everyone pictured.
-5. Deliver up to three matching photos per chat reply. Offer additional batches by text without web links. Send no media to group chats.
+5. Send all matches automatically in the same private chat, up to 40 photos per message. Send no media to group chats.
 6. On no results, offer another selfie or opt-in alerts. Explain when an event closes. Keep notifications off until requested.
 7. STOP cancels alerts immediately. DELETE cancels work, removes the query and revokes its links. Explain that copies already saved on a phone remain there.
 

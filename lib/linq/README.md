@@ -10,7 +10,7 @@ The [Linq endpoint](../../api/linq.js) connects one private chat to a guest requ
 
 **Browser option.** Use the organiser’s invitation separately to measure one or two selfies on your device. Only the encrypted measurements go to FindMe.
 
-**Delivery.** The organiser’s browser or [local matcher](../../worker/README.md) searches the complete index automatically. The [bridge](../guest-bridge.js) checks the event, grant and release before each delivery. FindMe sends up to three photos or a no-match message. Reply `MORE 2` for the next batch. The media links expire ten minutes after the first release.
+**Delivery.** The organiser’s browser or [local matcher](../../worker/README.md) searches the complete index automatically. The [bridge](../guest-bridge.js) checks the event, grant and release before each delivery. FindMe sends every match or a no-match message. [Linq accepts 40 photo URLs per message](https://docs.linqapp.com/channel/imessage/guides/messaging/sending-messages/). Larger sets follow automatically in order. Each batch has its own retry key. FindMe checks the recipient and access again before each send. The media links expire ten minutes after the first release.
 
 `ALERTS ON` opts into later releases for this event. Alerts default to off. `ALERTS OFF` disables them. `STOP` (also UNSUBSCRIBE, CANCEL, END or QUIT) stops replies, closes linked access and removes the search. A new JOIN is required afterwards. `DELETE` also removes the request and grant and clears associated inbox and outbox records. STOP and DELETE take precedence over attachments and other text. FindMe sends no reply after STOP. The provider may acknowledge it independently.
 
