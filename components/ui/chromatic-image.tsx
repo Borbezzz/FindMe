@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import type { MotionValue } from "motion/react";
-import { buildEnvCanvas, GLASS, rotYX, transpose3 } from "./glass-ring";
+import { buildEnvCanvas, GLASS, rotYX, transpose3 } from "./glass-camera";
 import { cn } from "@/lib/utils";
 
 export type ChromaticImageProps = {
@@ -165,8 +165,7 @@ export function ChromaticImage({
 
     const uniforms = {
       env: gl.getUniformLocation(program, "uEnv"),
-      ring: gl.getUniformLocation(program, "uRing"),
-      form: gl.getUniformLocation(program, "uForm"),
+      camera: gl.getUniformLocation(program, "uCamera"),
       rot: gl.getUniformLocation(program, "uRot"),
       rotT: gl.getUniformLocation(program, "uRotT"),
       image: gl.getUniformLocation(program, "uImage"),
@@ -214,7 +213,7 @@ export function ChromaticImage({
     let disposed = false;
     let previousTime = performance.now();
 
-    let ring = {x: .79, y: .51, radius: .23};
+    let camera = {x: .79, y: .51, radius: .23};
     const resize = () => {
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
@@ -232,7 +231,7 @@ export function ChromaticImage({
       const firstLine = document.querySelector("h1")?.getBoundingClientRect();
       const y = firstLine && small
         ? 1 - (Math.max(80 + Math.min(container.clientHeight*.119,container.clientWidth*.192),firstLine.top - firstLine.height * .16)) / container.clientHeight : .506;
-      ring = small
+      camera = small
         ? {x: .733, y: .5 + (y-.5)/1.076, radius: Math.min(.119, width/height*.192)}
         : {x: .771, y, radius: Math.min(.24, width/height*.139)};
     };
@@ -248,16 +247,14 @@ export function ChromaticImage({
 
       gl.uniform1f(uniforms.progress, progress);
       gl.uniform2f(uniforms.pointer, pointer.x, pointer.y);
-      // A half turn returns the torus to its starting pose with the normal reversed.
-      // The camera is visible only on the forward-facing part of the turn.
-      const yaw = (position - 1.54) * Math.PI / 2 + .28 * (pointer.x - .5);
-      const pitch = .44 * Math.cos(yaw - .4) + .36 * (pointer.y - .5) * Math.cos(yaw);
+      // Keep the lens in view as the camera turns gently from side to side.
+      const angle = position * Math.PI;
+      const yaw = -.46 * Math.cos(angle) + .28 * (pointer.x - .5);
+      const pitch = .30 + .09 * Math.sin(angle) + .30 * (pointer.y - .5);
       const rot = rotYX(yaw, pitch);
-      const blend = Math.max(0, Math.min(1, (position - .97) / .2, (2 - position) / .17));
-      gl.uniform1f(uniforms.form, blend * blend * (3 - 2 * blend));
       gl.uniformMatrix3fv(uniforms.rot, false, rot);
       gl.uniformMatrix3fv(uniforms.rotT, false, transpose3(rot));
-      gl.uniform3f(uniforms.ring, ring.x, ring.y, ring.radius);
+      gl.uniform3f(uniforms.camera, camera.x, camera.y, camera.radius);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       const rotateX = (0.5 - pointer.y) * tilt * 18;

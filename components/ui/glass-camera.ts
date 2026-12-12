@@ -65,12 +65,11 @@ export function buildEnvCanvas(): HTMLCanvasElement | null {
     return canvas
 }
 
-// The free ring and the camera's front element share one distance field.
+// The camera body and lens share one distance field.
 // Refraction samples the full landscape in screen coordinates.
 export const GLASS = `
 uniform sampler2D uEnv;
-uniform vec3 uRing;
-uniform float uForm;
+uniform vec3 uCamera;
 uniform mat3 uRot;
 uniform mat3 uRotT;
 
@@ -95,22 +94,12 @@ float housing(vec3 p) {
   return d;
 }
 float map(vec3 p) {
-  vec3 ring = p - vec3(lensCenter,.312) * uForm;
-  float rim = length(vec2(length(ring.xy) - mix(.8,.34,uForm), ring.z))
-            - mix(.165,.054,uForm);
-  if (uForm < .56) return rim;
-
-  // Close the opening from the rim inward, then unfold the body behind it.
   vec3 lens = p - vec3(lensCenter, 0.);
-  float aperture = (.80 - uForm) * 2.;
+  float rim = length(vec2(length(lens.xy) - .34, lens.z - .312)) - .054;
   float collar = barrel(lens - vec3(0.,0.,.079), .433, .067, .03);
   float tube = barrel(lens - vec3(0.,0.,.195), .384, .12, .021);
   float front = max(length(lens - vec3(0.,0.,-.033)) - .429, .29 - p.z);
-  float optics = max(min(collar, min(tube,front)), aperture - length(lens.xy));
-  float body = smoothstep(.72,1.,uForm);
-  float d = min(rim, optics);
-  if (body < .001) return d;
-  return min(d, housing(p / body) * body);
+  return min(housing(p), min(min(collar, tube), min(front, rim)));
 }
 vec3 mapNormal(vec3 p) {
   const float e = 0.0015;
@@ -124,7 +113,7 @@ vec3 mapNormal(vec3 p) {
 }
 vec3 glass(vec2 screenUv, vec3 landscape) {
   vec2 aspect = vec2(uCanvasAspect, 1.);
-  vec2 ndc = (screenUv-uRing.xy)*aspect/uRing.z;
+  vec2 ndc = (screenUv-uCamera.xy)*aspect/uCamera.z;
   if (dot(ndc, ndc) > 1.02) return landscape;
 
   vec3 rd = normalize(uRotT * vec3(ndc, -5.));
@@ -149,7 +138,7 @@ vec3 glass(vec2 screenUv, vec3 landscape) {
   float facing = clamp(dot(normal,viewDir),0.,1.);
   float fresnel = pow(1.-facing,4.);
   vec3 refractView = refract(-viewDir,normal,1./1.5);
-  vec2 offset = (refractView.xy*.89 - ndc*.18*facing*facing)*uRing.z/aspect;
+  vec2 offset = (refractView.xy*.89 - ndc*.18*facing*facing)*uCamera.z/aspect;
 
   vec3 reflectDir = reflect(-viewDir,normal);
   vec2 equirectUv = vec2(
@@ -162,7 +151,6 @@ vec3 glass(vec2 screenUv, vec3 landscape) {
   transmission.g = texture2D(uImage,cover(screenUv + offset)).g;
   transmission.b = texture2D(uImage,cover(screenUv + offset*.962)).b;
   vec3 color = mix(transmission*vec3(1.07,1.15,1.19),reflection,0.07 + fresnel*.86);
-  if (uForm < .001) return color;
 
   vec2 lens = point.xy - lensCenter;
   float r = length(lens);
@@ -178,6 +166,6 @@ vec3 glass(vec2 screenUv, vec3 landscape) {
     optics += pow(max(dot(reflectDir,normalize(vec3(-.53,.23,1.))),0.),128.) * .92;
     crystal = optics;
   }
-  return mix(color,crystal,uForm);
+  return crystal;
 }
 `
