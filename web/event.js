@@ -59,10 +59,15 @@ el('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(el('url').value);el('copy').textContent='Copied'}
   catch{el('url').select();tell('Copy the selected address.')}
 }
+function renewing(){
+  const photos=request?.renewalPhotos
+  return !!photos&&photos.length===selected.size&&photos.every(id=>selected.has(id))
+}
 function update(){
   el('share').disabled=!selected.size
   el('remove').disabled=!selected.size
-  el('share').textContent=(request?'Approve for '+request.label:'Share selection')+' ('+selected.size+') ↗'
+  const label=renewing()?'Renew gallery for '+request.label:request?'Approve for '+request.label:'Share selection'
+  el('share').textContent=label+' ('+selected.size+') ↗'
   for(const [id,{tile}] of images)tile.setAttribute('aria-pressed',String(selected.has(id)))
 }
 async function view(){
@@ -167,9 +172,16 @@ action('add',async e=>{
 action('refresh',view)
 action('share',async()=>{
   if(request){
-    if(!confirm('Have you verified '+request.label+' in person and checked every selected photo? This replaces any previous selection.'))return
-    await api('approve',{id:request.id,photos:[...selected],verified:true})
+    const renew=renewing()
+    const effect=renew?'Renew the expired gallery for up to one hour? You’ll get a new link to share privately. No alert will be sent.':'This replaces any previous selection.'
+    if(!confirm('Have you verified '+request.label+' in person and checked every selected photo? '+effect))return
+    const result=await api('approve',{id:request.id,photos:[...selected],verified:true,renew})
     await view()
+    if(result.renewal){
+      displayLink(result.renewal,'Share only with the verified guest. This link expires at '+new Date(result.renewal.expires).toLocaleTimeString()+'.')
+      tell('Gallery renewed. No alert was sent.')
+      return
+    }
     tell('Approved. The guest can now open their photos from their request page.')
     return
   }
@@ -245,7 +257,7 @@ function renderRequests(items){
   for(const entry of items){
     const b=document.createElement('button'),detail=document.createElement('small')
     b.textContent=entry.label
-    detail.textContent=entry.shared?'Shared':entry.search?'Private search':entry.expired?'Search expired':'Manual'
+    detail.textContent=entry.shared?'Shared':entry.renewalPhotos?'Gallery expired':entry.search?'Private search':entry.expired?'Search expired':'Manual'
     b.append(detail)
     list.append(b)
     b.onclick=async()=>{
@@ -258,6 +270,10 @@ function renderRequests(items){
         b.setAttribute('aria-pressed','true')
         el('suggest').hidden=!entry.search
         el('matchNote').textContent=entry.expired?'Matching expired. Choose photos manually.':''
+        if(entry.renewalPhotos){
+          for(const id of entry.renewalPhotos)selected.add(id)
+          el('matchNote').textContent='Gallery expired. Review the previous selection before renewing, or choose different photos.'
+        }
         tell('')
         el('person').textContent='Review for '+entry.label
         reveal('guestPreview')

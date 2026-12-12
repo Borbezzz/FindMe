@@ -19,7 +19,10 @@ async function setup(){
     remove:paths=>paths.forEach(p=>files.delete(p))
   }
   const bridge=guestBridge({store,origin,now,signingKey:Buffer.alloc(32,4)})
-  const call=events(store,'test',now,{notifyApproved:x=>{notifications.push(x);return 'queued'},revoke:x=>revocations.push(x)})
+  const call=events(store,'test',now,{
+    notifyApproved:x=>{notifications.push(x);return 'queued'},
+    revoke:x=>{revocations.push(x);return 'queued'}
+  })
   const h=await call({action:'create',code:'test',name:'test'})
   const invite=await call({...h,action:'invite',keys:await createHostKeys(h)})
   const join={invitation:origin+'/event.html#'+new URLSearchParams(invite),scope,senderHash:'sender-hash',issuedAt:now(),operationId:'join1'}
