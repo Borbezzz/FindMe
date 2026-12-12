@@ -52,7 +52,7 @@ A separate one-photo test can send a match automatically to the registered phone
 
 [Face API](https://github.com/vladmandic/face-api) describes each face with 128 numbers. In group photos, FindMe checks each face separately. With two selfies, it averages both distances to the **same face**. This prevents two people in a crowd from contributing to one match.
 
-The [ranking code](web/descriptor.js) suggests photos with a distance below 0.51. Lower values mean a closer match. A match can be wrong. [Check accuracy](https://findme-shipmas.vercel.app/accuracy.html) with labelled photos to count false matches and missed appearances on your own device.
+The [ranking code](web/descriptor.js) suggests photos with a distance below 0.42. Lower values mean a closer match. A match can be wrong. [Check accuracy](https://findme-shipmas.vercel.app/accuracy.html) with labelled photos to count false matches and missed appearances on your own device.
 
 ## Privacy and limits
 

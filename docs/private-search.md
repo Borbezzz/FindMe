@@ -43,7 +43,7 @@ These are published pair-verification results. They do not predict search precis
 Use the pure scoring implementation in `web/descriptor.js`. B exposes `findCandidates({jobId, model, queries, assets})` from `worker/match.js`. Check model, sizes, finite numbers, random identifiers and job expiry at the boundary. Accept at most 30 assets. Supply only the random job reference and the minimum vectors required. Do not include images, name, contact information, links or long-lived identifiers.
 
 - Model `findme-faceapi-128-v1` uses @vladmandic/face-api 1.7.15, SSD MobileNet v1, 68 landmarks and an unnormalised 128-dimensional descriptor.
-- Supply one or two query arrays. Each asset has an opaque id and a faces array. For each detected face, average its Euclidean distance to all queries. Retain the smallest mean per photo, strictly below 0.51. Return unique `{id,distance}` records in ascending order. Distances are not probabilities.
+- Supply one or two query arrays. Each asset has an opaque id and a faces array. For each detected face, average its Euclidean distance to all queries. Retain the smallest mean per photo, strictly below 0.42. Return unique `{id,distance}` records in ascending order. Distances are not probabilities.
 - The host must approve suggestions. Discard sandbox inputs after comparison. Require a short timeout, authenticated job binding, safe retry and no payload logging. Never automatically fall back to sending data elsewhere.
 
 ## Measurement

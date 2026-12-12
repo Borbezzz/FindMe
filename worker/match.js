@@ -1,4 +1,4 @@
-import {model as MODEL, cutoff as THRESHOLD, rank, distance} from '../web/descriptor.js'
+import {model as MODEL, cutoff as THRESHOLD, selfiePairCutoff, rank, distance} from '../web/descriptor.js'
 export {MODEL, THRESHOLD, distance}
 // Pure descriptor comparison. The caller must establish event scope and consent
 // before calling this module; it does not establish identity or approve delivery.
@@ -24,7 +24,7 @@ export function validateJob(input) {
     faces += asset.faces.length
     if (asset.faces.length > MAX_FACES || faces > 30 * MAX_FACES) throw new Error('invalid_match_job')
   }
-  if (input.queries.length === 2 && !(distance(...input.queries) < THRESHOLD))
+  if (input.queries.length === 2 && !(distance(...input.queries) < selfiePairCutoff))
     throw new Error('inconsistent_references')
   // Project the wire contract. Never forward extra fields (images, names, links).
   return {jobId: input.jobId, model: MODEL, queries: input.queries.map(q => [...q]),

@@ -1,6 +1,7 @@
 // Same model and preprocessing at both ends. Never mix model versions.
 export const model = 'findme-faceapi-128-v1'
-export const cutoff = 0.51
+export const cutoff = 0.42
+export const selfiePairCutoff = 0.51
 export function distance(a,b){
   if(!a?.length || a.length!==b?.length)return Infinity
   let sum=0
@@ -14,7 +15,7 @@ export function validFace(a){
 export function checkQueries(queries){
   if(!Array.isArray(queries)||![1,2].includes(queries.length)||!queries.every(validFace))
     throw new Error('Invalid face measurements. Try another selfie.')
-  if(queries.length===2&&distance(...queries)>=cutoff)
+  if(queries.length===2&&distance(...queries)>=selfiePairCutoff)
     throw new Error('The two selfies differ too much. Try a clearer second photo or remove it.')
 }
 export function rank({model:version,queries,assets}){

@@ -975,6 +975,28 @@ test('an earlier chat selfie resumes once the album is indexed, with no manual s
   library.clear()
 })
 
+test('automatic chat delivery excludes loose matches from the same album',async()=>{
+  const f=await directFixture({album:true})
+  await f.call('upload',{consent:true,jpeg:f.jpeg.toString('base64')})
+  await f.send('I AGREE Test Guest')
+  await f.consumer.processMessage(f.photo())
+  const {album}=await import('../web/album.js')
+  const {sealIndex}=await import('../web/photo-index.js')
+  const {photos}=await f.call('view')
+  for(const [i,id] of photos.entries()){
+    const face=f.query.slice()
+    face[0] += i===0 ? 0.45 : 0.419
+    await f.call('index',{id,index:await sealIndex(f.host,id,[face])})
+  }
+  const library=album(f.host,f.call)
+  const data=await f.call('view')
+  await library.load(data,()=>{})
+  assert.equal(await library.finishSearches(data),true)
+  assert.equal(f.direct.length,1)
+  assert.equal(new URL(f.direct[0].url).searchParams.get('photo').split('.')[3],photos[1])
+  library.clear()
+})
+
 test('a chat search automatically returns matching photos in batches without a link',async()=>{
   const f=await directFixture({album:true})
   assert.match([...f.sent.values()][0],/matching photos here automatically/)

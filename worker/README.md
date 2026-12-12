@@ -2,7 +2,7 @@
 
 `match.js` exports async `findCandidates({jobId,model,queries,assets})` and calls A's shared `web/descriptor.js`. Validate the agreed model, UUIDv4/48-hex random IDs, one or two finite 128-number query arrays, up to 30 asset records and up to 100 faces per asset. Duplicate asset IDs yield one best result. The shared scorer also rejects zero/implausible queries and ignores unusable candidate vectors. No normalization occurs.
 
-Model `findme-faceapi-128-v1` uses Euclidean distance strictly below 0.51. Two consistent references are averaged against the **same face**. Return unique `{id,distance}` records ascending by distance. Distances do not establish identity; host verification and approval remain mandatory.
+Model `findme-faceapi-128-v1` uses Euclidean distance strictly below 0.42. Two consistent references are averaged against the **same face**. Return unique `{id,distance}` records ascending by distance. Distances do not establish identity; host verification and approval remain mandatory.
 
 ## Server-only sandbox adapter
 
