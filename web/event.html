@@ -79,20 +79,20 @@
 </section>
 <div class="requestOptions">
 <section id="byText" hidden>
-<h2>Find your photos by text</h2>
+<h2>Find your photos in 3 steps</h2>
 <ol class="textSteps" role="list">
-  <li><span class="stepLabel">Step 1</span><a id="sms" class="cta upRight">Start by text</a></li>
-  <li><span class="stepLabel">Step 2</span><div>
+  <li><span class="stepLabel" aria-hidden="true">1</span><a id="sms" class="cta upRight">Start by text</a></li>
+  <li><span class="stepLabel" aria-hidden="true">2</span><div>
     Send the JOIN message to <bdi id="smsNumber"></bdi>.
-    <small>If the draft is blank, copy the message and paste it into the chat.</small>
-    <button type="button" id="copyJoin" class="text copyAction" aria-live="polite"><span>Copy JOIN message</span><span class="success">✓ Copied</span></button>
+    <small>If the draft is blank, copy and paste the message first.</small>
+    <button type="button" id="copyJoin" class="cta copyAction" aria-live="polite"><span>Copy JOIN message</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/></svg><span class="success">✓ Copied</span></button>
     <input id="joinFallback" aria-label="Private JOIN message" readonly hidden>
     <small id="smsHint" role="status"></small>
   </div></li>
-  <li><span class="stepLabel">Step 3</span><div>
+  <li><span class="stepLabel" aria-hidden="true">3</span><div>
     Read our reply. To agree to face matching, text <b>I AGREE</b> followed by your first and last name.
     <small>Send one message, for example <b>I AGREE Alex Smith</b>. Leave the photo out.</small>
-    <div>Wait for FindMe to ask for your selfie.</div>
+    <div class="selfiePrompt">Wait for FindMe to ask for your selfie.</div>
     <small>Only then send one JPEG or PNG by iMessage or MMS without a caption. Approved photos arrive in this chat.</small>
   </div></li>
 </ol>
@@ -102,22 +102,22 @@
 <details id="capture" hidden open><summary>Use a selfie in this browser</summary>
 <form id="request" hidden>
 <label>Name the host will recognise<input id="label" required maxlength="60" autocomplete="given-name"></label>
-<label class="pick"><input type="file" id="face" required accept="image/jpeg,image/png,image/webp"><b id="faceName">Add your selfie</b><strong>+</strong></label>
+<label class="pick"><input type="file" id="face" required accept="image/jpeg,image/png,image/webp"><img class="selfieThumb" id="faceThumb" alt="" hidden><b id="faceName">Add your selfie</b><strong>+</strong></label>
 <p>Choose a clear photo with only your face. Your selfie stays on this device.</p>
 <div id="second" hidden>
 <p>You can add a second selfie from another angle.</p>
-<label class="pick"><input type="file" id="face2" accept="image/jpeg,image/png,image/webp"><b id="secondName">Add a second selfie</b><strong>+</strong></label>
+<label class="pick"><input type="file" id="face2" accept="image/jpeg,image/png,image/webp"><img class="selfieThumb" id="secondThumb" alt="" hidden><b id="secondName">Add a second selfie</b><strong>+</strong></label>
 <button type="button" id="removeSecond" class="text" hidden>Remove second selfie</button>
 </div>
 <label class="consent" hidden id="agree"><input type="checkbox" id="permission">I’m an adult. I agree to send encrypted face measurements to this host for matching. They are sensitive and can identify me.</label>
 <button type="button" class="text" hidden id="clearFace">Remove all selfies</button>
-<p>Your organiser can match your selfie for up to one hour. Approval or withdrawal ends access and requests deletion of the measurements.</p>
-<button class="cta">Request my photos <span>→</span></button>
+<p id="searchNote">Your organiser can match your selfie for up to one hour. Approval or withdrawal ends access and requests deletion of the measurements.</p>
+<button class="cta" id="submitSearch">Request my photos <span>→</span></button>
 </form>
 </details>
 </div>
 <section id="guest" hidden>
-<p>Save this private address to check back. Anyone with the link can see your approved photos.</p>
+<p id="guestNote">Save this private address to check back. Anyone with the link can see your approved photos.</p>
 <button class="secondary" id="check">Check for photos</button>
 <button class="text" id="withdraw">Withdraw request</button>
 </section>

@@ -183,6 +183,12 @@ async function view(snapshot){
     }
     if(event.pub&&crypto.subtle){
       hostPublicKey=event.pub
+      if(browsing){
+        el('label').required=false
+        el('label').parentElement.hidden=true
+        el('searchNote').textContent='The organiser’s open browser matches your selfie automatically. Matching ends after the search or after one hour.'
+        el('submitSearch').firstChild.textContent='Find my photos '
+      }
       el('capture').open=!event.line&&!browsing
       el('capture').classList.toggle('solo',!event.line&&!browsing)
       reveal('capture','request')
@@ -191,10 +197,20 @@ async function view(snapshot){
   }
   if(event.role==='guest'){
     reveal('guest')
-    if(event.searchUntil)el('description').textContent+=event.searchUntil>Date.now()?
+    if(event.albumSearch){
+      const expired=event.searchUntil<=Date.now()
+      el('description').textContent=event.photos.length?'Here are your likely matches. Tap a photo to save it.':
+        event.noMatch?'No matches found. Go back to the album and try a clearer selfie.':
+        event.until||expired?'This search has ended. Start a new search from the album.':'Looking for your photos…'
+      el('guestNote').textContent=event.photos.length?'Anyone with this private link can see these photos.':
+        'Your results will appear here when the organiser’s browser finishes matching.'
+      el('guestNote').hidden=!!(event.noMatch||expired||event.until&&!event.photos.length)
+      el('check').hidden=!!(event.until||expired)
+      el('withdraw').textContent=event.until?'Delete search results':'Cancel search'
+    }else if(event.searchUntil)el('description').textContent+=event.searchUntil>Date.now()?
       ' Matching access ends at '+new Date(event.searchUntil).toLocaleTimeString()+'.':
       ' Matching expired. The host can still select photos manually.'
-    if(!event.photos.length&&!event.until)watchRequest()
+    if(!event.photos.length&&!event.until&&(!event.albumSearch||event.searchUntil>Date.now()))watchRequest(event.albumSearch)
   }
   if(host){
     showSharing(event)
@@ -257,7 +273,7 @@ async function view(snapshot){
     el('groupNote').textContent='Luxor compares scores only. Your photos and face data stay out of this check.'
     update()
     await refreshRequests(event)
-    watchHost()
+    watchHost(event.sharedAlbum)
   }
   el('download').hidden=host||browsing||!event.photos.length
   if(event.role==='guest')el('panel').hidden=!event.photos.length
@@ -409,6 +425,12 @@ async function refreshRequests(data){
   try{
     await library.load(data,showIndexProgress)
     await library.scan(data.requests)
+    for(const item of data.requests)if(item.albumSearch&&item.search){
+      const hits=library.hits(item.id)
+      // A failed read or decryption must never look like a completed search with zero hits.
+      if(!hits)throw new Error('Retry album search.')
+      await api('albumResult',{id:item.id,scanned:data.photos,photos:hits})
+    }
     if(data.testOnly){
       for(const item of data.requests)if(item.auto&&item.search){
         const ids=library.hits(item.id)
@@ -430,25 +452,27 @@ async function refreshRequests(data){
     const current=data.requests.find(r=>r.id===request.id)
     if(!current||current.search!==request.search||current.shared!==request.shared)resetSelection()
   }
-  renderRequests(data.requests)
+  renderRequests(data.requests.filter(item=>!item.albumSearch))
 }
-function watchHost(){
+function watchHost(sharedAlbum){
   clearInterval(hostTimer)
+  let checking=false
   hostTimer=setInterval(async()=>{
-    if(busy)return
+    if(busy||checking)return
+    checking=true
     const before=edit
     let data
     try{data=await api('view')}catch(err){
       if(err.status===404){clearInterval(hostTimer);library.clear();location.reload()}
       return
-    }
+    }finally{checking=false}
     if(busy||before!==edit||fingerprint(data)===version)return
     busy=true
     try{
       if(data.photos.join()!==Array.from(images.keys()).join())await view(data)
       else await refreshRequests(data)
     }catch{tell('Refresh to check the latest photos.')}finally{busy=false}
-  },10000)
+  },sharedAlbum?3000:10000)
 }
 action('revoke',async()=>{
   if(!confirm('Cancel all requests, remove their face measurements and disable guest and gallery links?'))return
@@ -526,8 +550,24 @@ action('remove',async()=>{
   await view()
 })
 action('clear',resetSelection)
+function selfieThumb(id,file){
+  const img=el(id)
+  if(img.src)URL.revokeObjectURL(img.src)
+  img.removeAttribute('src')
+  img.hidden=true
+  if(!file||file.size>15*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))return
+  img.onload=()=>{img.hidden=false}
+  img.src=URL.createObjectURL(file)
+}
+function clearSelfieThumbs(){
+  selfieThumb('faceThumb')
+  selfieThumb('secondThumb')
+}
+el('request').addEventListener('reset',clearSelfieThumbs)
+window.addEventListener('pagehide',clearSelfieThumbs)
 el('face2').onchange=()=>{
   const chosen=!!el('face2').files.length
+  selfieThumb('secondThumb',el('face2').files[0])
   el('secondName').textContent=chosen?'Change second selfie':'Add a second selfie'
   el('removeSecond').hidden=!chosen
   el('permission').checked=false
@@ -535,6 +575,7 @@ el('face2').onchange=()=>{
 el('removeSecond').onclick=()=>{el('face2').value='';el('face2').onchange()}
 el('face').onchange=()=>{
   const chosen=!!el('face').files.length
+  selfieThumb('faceThumb',el('face').files[0])
   el('agree').hidden=el('clearFace').hidden=el('second').hidden=!chosen
   el('permission').required=chosen
   el('removeSecond').onclick()
@@ -561,13 +602,15 @@ action('request',async()=>{
     const search=await seal(auth.event,hostPublicKey,queries)
     const result=await api('request',{label:el('label').value,search,consent})
     el('request').reset()
+    if(document.body.classList.contains('browsing'))return location.assign(link(result))
     enter(result)
   }finally{
     queries.forEach(q=>q.fill(0))
     controls.forEach(c=>c.disabled=false)
   }
 },'onsubmit')
-function watchRequest(){
+function watchRequest(albumSearch){
+  const start=Date.now()
   const until=Date.now()+10*60*1000
   const timer=setInterval(async()=>{
     if(document.hidden||busy)return
@@ -579,15 +622,17 @@ function watchRequest(){
     busy=true
     try{
       const data=await api('view')
-      if(data.photos.length || data.until){
+      if(data.photos.length||data.until||(albumSearch&&data.searchUntil<=Date.now())){
         clearInterval(timer)
         location.reload()
+      }else if(albumSearch&&Date.now()-start>15000){
+        tell('Still waiting. The organiser needs to keep the event page open for matching.')
       }
     }catch(err){
       clearInterval(timer)
       tell(err.message)
     }finally{busy=false}
-  },15000)
+  },albumSearch?2000:15000)
 }
 action('check',()=>location.reload())
 action('withdraw',async()=>{

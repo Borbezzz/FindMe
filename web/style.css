@@ -90,14 +90,17 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 #guestPreview #matchNote{color:var(--glow);margin-top:6px}
 #byText{display:grid;justify-items:start;gap:10px;margin:0 0 24px}
 #byText h2{font-size:clamp(26px,2.4vw,32px)}
-.textSteps{display:grid;gap:14px;list-style:none;margin:4px 0;padding:0;line-height:1.4}
-.textSteps li{display:grid;grid-template-columns:3.2rem minmax(0,1fr);gap:10px}
-.textSteps .stepLabel{color:var(--glow);font-size:14px;font-weight:550;line-height:1.6}
+.textSteps{display:grid;gap:18px;list-style:none;margin:6px 0;padding:0;line-height:1.4}
+.textSteps li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px}
+.textSteps .stepLabel{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid currentColor;color:var(--glow);font-size:14px;font-weight:550;line-height:1}
 .textSteps li:first-child .stepLabel{align-self:center}
 .textSteps li>div{min-width:0}
 #smsNumber{white-space:nowrap;font-weight:600}
-#byText #copyJoin{min-height:44px;font-weight:550}
-#byText #sms{width:fit-content;min-height:46px;padding:12px 23px;font-size:16px;gap:10px}
+#byText .cta{width:min(218px,100%);min-height:46px;padding:12px 20px;font-size:16px;gap:10px}
+#copyJoin,.selfiePrompt{margin-top:10px}
+#copyJoin svg{width:19px;flex:none}
+#copyJoin.copied{background:#d4f3df;color:#092f2b}
+#request .selfieThumb{width:40px;height:40px;flex:none;object-fit:cover;border-radius:9px}
 #joinFallback{margin:0 0 6px}
 #request .text{margin:12px 0}
 #second p{font-size:14px}
@@ -289,7 +292,7 @@ body:has(dialog[open]){overflow:hidden}
   .privateAccess{flex-wrap:wrap}
   .privateAccess .secondary{width:100%}
   .privateAccess small{max-width:none}
-  #byText #sms{font-size:15px;padding-inline:16px}
+  #byText .cta{font-size:15px;padding-inline:16px}
 }
 @media(max-width:355px){
   .hostActions{grid-template-columns:1fr}
