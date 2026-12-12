@@ -22,7 +22,10 @@
 <label class="pick"><input type="file" id="absent" accept="image/jpeg,image/png,image/webp" multiple required><span><b>Photos without this person</b><small>Include other people at the same event</small></span><strong>+</strong></label>
 </div>
 <p>Use up to 30 event photos. Each file must be under 15 MB.</p>
-<label class="consent"><input type="checkbox" required>Everyone pictured is an adult and agreed to this test.</label>
+<div class="consent">
+  <input type="checkbox" id="testConsent" aria-labelledby="testConsentText" required>
+  <span id="testConsentText"><label for="testConsent">I agree to the</label> <a href="/terms.html#accuracy" target="_blank" rel="noopener noreferrer">Terms</a></span>
+</div>
 <button class="cta">Check matches <span>→</span></button>
 </form>
 <p id="status" role="status"></p>

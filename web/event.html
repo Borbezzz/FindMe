@@ -54,7 +54,10 @@
 <details id="uploadTools"><summary>Add photos</summary>
 <form id="add" hidden>
 
-<label class="consent"><input type="checkbox" required>All pictured adults agree to private storage, face matching, full album access for anyone with the guest link and photo delivery through Linq.</label>
+<div class="consent">
+  <input type="checkbox" id="uploadConsent" aria-labelledby="uploadConsentText" required>
+  <span id="uploadConsentText"><label for="uploadConsent">I agree to the</label> <a href="/terms.html#organisers" target="_blank" rel="noopener noreferrer">Terms</a></span>
+</div>
 <label class="pick"><input type="file" accept="image/jpeg,image/png,image/webp" multiple required id="files"><span><b id="filename">Select photos</b><small>JPG, PNG or WebP · 500 per event</small></span><strong>+</strong></label>
 <p>Your browser indexes each photo once. Private Vercel storage holds the resized photos and encrypted face measurements.</p>
 <button class="cta">Upload photos <span>↑</span></button>
@@ -109,7 +112,10 @@
 <label class="pick"><input type="file" id="face2" accept="image/jpeg,image/png,image/webp"><img class="selfieThumb" id="secondThumb" alt="" hidden><b id="secondName">Add a second selfie</b><strong>+</strong></label>
 <button type="button" id="removeSecond" class="text" hidden>Remove second selfie</button>
 </div>
-<label class="consent" hidden id="agree"><input type="checkbox" id="permission">I’m an adult. I agree to send encrypted face measurements to this host for matching. They are sensitive and can identify me.</label>
+<div class="consent" hidden id="agree">
+  <input type="checkbox" id="permission" aria-labelledby="permissionText">
+  <span id="permissionText"><label for="permission">I agree to the</label> <a href="/terms.html#guests" target="_blank" rel="noopener noreferrer">Terms</a></span>
+</div>
 <button type="button" class="text" hidden id="clearFace">Remove all selfies</button>
 <p id="searchNote">Your organiser can match your selfie for up to one hour. Approval or withdrawal ends access and requests deletion of the measurements.</p>
 <button class="cta" id="submitSearch">Request my photos <span>→</span></button>
