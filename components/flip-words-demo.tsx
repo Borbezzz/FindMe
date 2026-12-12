@@ -1,7 +1,7 @@
 import { FlipWords } from "@/components/ui/flip-words"
 
-const phrases = ["yourself.", "the light.", "your shot."]
+const phrases = ["yourself.", "your shot."]
 
-export default function FlipWordsDemo({ onChange }: { onChange: (index: number) => void }) {
-  return <FlipWords words={phrases} duration={4300} onChange={onChange} />
+export default function FlipWordsDemo({ index }: { index: number }) {
+  return <FlipWords words={phrases} index={index} />
 }

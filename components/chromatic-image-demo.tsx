@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useAnimationFrame, useMotionValue } from 'motion/react'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import { ChromaticImage } from '@/components/ui/chromatic-image'
@@ -12,10 +13,22 @@ const alt = 'A lone tree rushes past a blue loch in the Scottish Highlands.'
 
 function Landscape() {
   const [phase, setPhase] = useState(0)
+  // Keep the lens and the two captions on one clock, including after a pause.
+  const cycle = useMotionValue(0)
+  const previous = useRef(0)
+  useAnimationFrame(time => {
+    const elapsed = time - previous.current
+    if (elapsed < 1000 / 30 - 1) return
+    previous.current = time
+    if (document.hidden || document.querySelector('dialog[open]')) return
+    const next = (cycle.get() + Math.min(elapsed, 250) / 5000) % 2
+    if (Math.floor(next) !== phase) setPhase(Math.floor(next))
+    cycle.set(next)
+  })
   return <>
-    {createPortal(<FlipWordsDemo onChange={setPhase} />, words)}
+    {createPortal(<FlipWordsDemo index={phase} />, words)}
     <ChromaticImage src="/loch.png" alt={alt} className="exposure" zoom={0.13}
-      phase={phase} tilt={0.035} chromaticShift={0.008} displacement={0.055} />
+      cycle={cycle} tilt={0.035} chromaticShift={0.008} displacement={0.055} />
   </>
 }
 

@@ -1,24 +1,11 @@
 "use client"
 // Aceternity Flip Words. Keep Newsreader's kerning inside each word.
-import { useEffect, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 
-export function FlipWords({ words, duration = 3000, onChange }: {
+export function FlipWords({ words, index }: {
   words: readonly string[]
-  duration?: number
-  onChange?: (index: number) => void
+  index: number
 }) {
-  const [index, setIndex] = useState(0)
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (!document.hidden && !document.querySelector("dialog[open]")) {
-        setIndex(current => (current + 1) % words.length)
-      }
-    }, duration)
-    return () => window.clearInterval(timer)
-  }, [words, duration])
-
-  useEffect(() => { onChange?.(index) }, [onChange, index])
   const phrase = words[index]
   return (
     <AnimatePresence initial={false}>

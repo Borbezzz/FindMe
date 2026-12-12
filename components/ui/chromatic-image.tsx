@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import type { MotionValue } from "motion/react";
 import { buildEnvCanvas, GLASS, rotYX, transpose3 } from "./glass-ring";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +15,7 @@ export type ChromaticImageProps = {
   displacement?: number;
   chromaticShift?: number;
   tilt?: number;
-  phase?: number;
+  cycle: MotionValue<number>;
 };
 
 const VERTEX_SHADER = `
@@ -120,13 +121,11 @@ export function ChromaticImage({
   displacement = 0.05,
   chromaticShift = 0.01,
   tilt = 0.3,
-  phase = 0,
+  cycle,
 }: ChromaticImageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
-  const moveRing = useRef<((phase:number) => void) | null>(null);
-  useEffect(() => { moveRing.current?.(phase) }, [phase]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -167,6 +166,7 @@ export function ChromaticImage({
     const uniforms = {
       env: gl.getUniformLocation(program, "uEnv"),
       ring: gl.getUniformLocation(program, "uRing"),
+      form: gl.getUniformLocation(program, "uForm"),
       rot: gl.getUniformLocation(program, "uRot"),
       rotT: gl.getUniformLocation(program, "uRotT"),
       image: gl.getUniformLocation(program, "uImage"),
@@ -212,14 +212,9 @@ export function ChromaticImage({
     let progressTarget = 0;
     let imageLoaded = false;
     let disposed = false;
-    let frame = 0;
-    let isRendering = false;
     let previousTime = performance.now();
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let ring = {x: .79, y: .51, radius: .23};
-    let yaw = -1.05, pitch = .87, lift = -.025;
-    let target = {yaw: -.67, pitch: .47, lift: 0};
     const resize = () => {
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
@@ -242,75 +237,46 @@ export function ChromaticImage({
         : {x: .771, y, radius: Math.min(.24, width/height*.139)};
     };
 
-    const render = (time: number) => {
-      if (disposed) return;
+    const render = (position: number) => {
+      if (disposed || !imageLoaded) return;
+      const time = performance.now();
       const delta = Math.min((time - previousTime) / 1000, 0.05);
       previousTime = time;
       progress = approach(progress, progressTarget, 10, delta);
       pointer.x = approach(pointer.x, pointerTarget.x, 30, delta);
       pointer.y = approach(pointer.y, pointerTarget.y, 30, delta);
 
-      gl.uniform1f(uniforms.progress, reduceMotion ? 0 : progress);
+      gl.uniform1f(uniforms.progress, progress);
       gl.uniform2f(uniforms.pointer, pointer.x, pointer.y);
-      // Ease into the tilt then stop the render loop when the pointer rests.
-      yaw = approach(yaw, target.yaw, 3, delta);
-      pitch = approach(pitch, target.pitch, 3, delta);
-      lift = approach(lift, target.lift, 3, delta);
-      const rot = rotYX(yaw + .35*(pointer.x-.5),
-                        pitch + .4*(pointer.y-.5));
-      gl.uniformMatrix3fv(uniforms.rot,false,rot);
-      gl.uniformMatrix3fv(uniforms.rotT,false,transpose3(rot));
-      gl.uniform3f(uniforms.ring,ring.x,ring.y+lift,ring.radius);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      if (imageLoaded) gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // A half turn returns the torus to its starting pose with the normal reversed.
+      // The camera is visible only on the forward-facing part of the turn.
+      const yaw = (position - 1.54) * Math.PI / 2 + .28 * (pointer.x - .5);
+      const pitch = .44 * Math.cos(yaw - .4) + .36 * (pointer.y - .5) * Math.cos(yaw);
+      const rot = rotYX(yaw, pitch);
+      const blend = Math.max(0, Math.min(1, (position - .97) / .2, (2 - position) / .17));
+      gl.uniform1f(uniforms.form, blend * blend * (3 - 2 * blend));
+      gl.uniformMatrix3fv(uniforms.rot, false, rot);
+      gl.uniformMatrix3fv(uniforms.rotT, false, transpose3(rot));
+      gl.uniform3f(uniforms.ring, ring.x, ring.y, ring.radius);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-      const rotateX = reduceMotion ? 0 : (0.5 - pointer.y) * tilt * 18;
-      const rotateY = reduceMotion ? 0 : (pointer.x - 0.5) * tilt * 18;
+      const rotateX = (0.5 - pointer.y) * tilt * 18;
+      const rotateY = (pointer.x - 0.5) * tilt * 18;
       canvas.style.transform = `perspective(900px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.025)`;
-
-      const isSettled = Math.abs(yaw-target.yaw)<.002 &&
-        Math.abs(pitch-target.pitch)<.002 &&
-        Math.abs(lift-target.lift)<.001 &&
-        Math.abs(progress - progressTarget) < 0.001 &&
-        Math.abs(pointer.x - pointerTarget.x) < 0.001 &&
-        Math.abs(pointer.y - pointerTarget.y) < 0.001;
-      if (isSettled) {
-        isRendering = false;
-      } else {
-        frame = requestAnimationFrame(render);
-      }
     };
-
-    const requestRender = () => {
-      if (isRendering) return;
-      isRendering = true;
-      previousTime = performance.now();
-      frame = requestAnimationFrame(render);
-    };
-
-    // Each headline settles into a different pose, even on touch devices.
-    moveRing.current = index => {
-      target = [
-        {yaw: -.67, pitch: .47, lift: 0},
-        {yaw: -.34, pitch: .74, lift: .017},
-        {yaw: -.87, pitch: .21, lift: .006},
-      ][index % 3];
-      requestRender();
-    };
+    const unsubscribe = cycle.on("change", render);
 
     const updatePointer = (event: PointerEvent) => {
       const bounds = container.getBoundingClientRect();
       pointerTarget.x = (event.clientX - bounds.left) / bounds.width;
       pointerTarget.y = 1 - (event.clientY - bounds.top) / bounds.height;
       progressTarget = 1;
-      requestRender();
     };
 
     const resetPointer = () => {
       pointerTarget.x = 0.5;
       pointerTarget.y = 0.5;
       progressTarget = 0;
-      requestRender();
     };
 
     const image = new Image();
@@ -328,15 +294,15 @@ export function ChromaticImage({
       );
       gl.uniform1f(uniforms.imageAspect, image.naturalWidth / image.naturalHeight);
       imageLoaded = true;
+      render(cycle.get());
       setReady(true);
-      requestRender();
     };
     image.onerror = () => setReady(false);
     image.src = src;
 
     const resizeObserver = new ResizeObserver(() => {
       resize();
-      requestRender();
+      render(cycle.get());
     });
     resizeObserver.observe(container);
     const headline = document.querySelector("h1");
@@ -344,12 +310,10 @@ export function ChromaticImage({
     container.addEventListener("pointermove", updatePointer, { passive: true });
     container.addEventListener("pointerleave", resetPointer, { passive: true });
     resize();
-    requestRender();
 
     return () => {
       disposed = true;
-      moveRing.current = null;
-      cancelAnimationFrame(frame);
+      unsubscribe();
       resizeObserver.disconnect();
       container.removeEventListener("pointermove", updatePointer);
       container.removeEventListener("pointerleave", resetPointer);
@@ -361,7 +325,7 @@ export function ChromaticImage({
       gl.deleteShader(vertex);
       gl.deleteShader(fragment);
     };
-  }, [backgroundColor, displacement, chromaticShift, src, tilt, zoom]);
+  }, [backgroundColor, displacement, chromaticShift, src, tilt, zoom, cycle]);
 
   return (
     <div

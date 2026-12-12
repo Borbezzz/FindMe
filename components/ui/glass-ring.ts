@@ -1,4 +1,4 @@
-// Glass Icon — Originkit. Torus adaptation for the Aceternity image pass.
+// Glass Icon — Originkit. Lens adaptation for the Aceternity image pass.
 // Reuse the same image sampler and canvas so the moving horizon lines up.
 export function rotYX(yaw: number, pitch: number): Float32Array {
     const cy = Math.cos(yaw)
@@ -65,16 +65,52 @@ export function buildEnvCanvas(): HTMLCanvasElement | null {
     return canvas
 }
 
-// The ring is a single signed distance field with the camera centred on its
-// own axis. Refraction samples the full landscape in screen coordinates.
+// The free ring and the camera's front element share one distance field.
+// Refraction samples the full landscape in screen coordinates.
 export const GLASS = `
 uniform sampler2D uEnv;
 uniform vec3 uRing;
+uniform float uForm;
 uniform mat3 uRot;
 uniform mat3 uRotT;
 
+const vec2 lensCenter = vec2(.045, -.04);
+float box(vec3 p, vec3 halfSize, float bevel) {
+  vec3 d = abs(p) - halfSize + bevel;
+  return length(max(d, 0.)) + min(max(d.x, max(d.y, d.z)), 0.) - bevel;
+}
+float barrel(vec3 p, float radius, float depth, float bevel) {
+  vec2 d = vec2(length(p.xy) - radius, abs(p.z) - depth) + bevel;
+  return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - bevel;
+}
+float housing(vec3 p) {
+  vec3 body = p - vec3(0., -.055, -.105);
+  float d = box(body, vec3(.805, .45, .163), .094);
+  // Sloping viewfinder housing, shutter release and winding dial.
+  vec3 finder = p - vec3(lensCenter.x, .45, -.105);
+  finder.x = abs(finder.x) + clamp(finder.y, -.1, .13) * .55;
+  d = min(d, box(finder, vec3(.222, .146, .145), .053));
+  d = min(d, barrel((p - vec3(-.544, .421, -.09)).xzy, .119, .055, .02));
+  d = min(d, barrel((p - vec3(.569, .409, -.11)).xzy, .125, .044, .014));
+  return d;
+}
 float map(vec3 p) {
-  return length(vec2(length(p.xy) - 0.8, p.z)) - 0.165;
+  vec3 ring = p - vec3(lensCenter,.312) * uForm;
+  float rim = length(vec2(length(ring.xy) - mix(.8,.34,uForm), ring.z))
+            - mix(.165,.054,uForm);
+  if (uForm < .56) return rim;
+
+  // Close the opening from the rim inward, then unfold the body behind it.
+  vec3 lens = p - vec3(lensCenter, 0.);
+  float aperture = (.80 - uForm) * 2.;
+  float collar = barrel(lens - vec3(0.,0.,.079), .433, .067, .03);
+  float tube = barrel(lens - vec3(0.,0.,.195), .384, .12, .021);
+  float front = max(length(lens - vec3(0.,0.,-.033)) - .429, .29 - p.z);
+  float optics = max(min(collar, min(tube,front)), aperture - length(lens.xy));
+  float body = smoothstep(.72,1.,uForm);
+  float d = min(rim, optics);
+  if (body < .001) return d;
+  return min(d, housing(p / body) * body);
 }
 vec3 mapNormal(vec3 p) {
   const float e = 0.0015;
@@ -107,9 +143,10 @@ vec3 glass(vec2 screenUv, vec3 landscape) {
   }
   if (!hit) return landscape;
 
-  vec3 normal = normalize(uRot*mapNormal(ro+rd*t));
+  vec3 point = ro + rd*t;
+  vec3 normal = normalize(uRot*mapNormal(point));
   vec3 viewDir = normalize(vec3(-ndc,5.));
-  float facing = max(dot(normal,viewDir),0.);
+  float facing = clamp(dot(normal,viewDir),0.,1.);
   float fresnel = pow(1.-facing,4.);
   vec3 refractView = refract(-viewDir,normal,1./1.5);
   vec2 offset = (refractView.xy*.89 - ndc*.18*facing*facing)*uRing.z/aspect;
@@ -124,6 +161,23 @@ vec3 glass(vec2 screenUv, vec3 landscape) {
   transmission.r = texture2D(uImage,cover(screenUv + offset*1.038)).r;
   transmission.g = texture2D(uImage,cover(screenUv + offset)).g;
   transmission.b = texture2D(uImage,cover(screenUv + offset*.962)).b;
-  return mix(transmission*vec3(1.07,1.15,1.19),reflection,0.07 + fresnel*.86);
+  vec3 color = mix(transmission*vec3(1.07,1.15,1.19),reflection,0.07 + fresnel*.86);
+  if (uForm < .001) return color;
+
+  vec2 lens = point.xy - lensCenter;
+  float r = length(lens);
+  // Silver the bevels and reflect the sky in the coated lens.
+  float edge = pow(1. - facing, 2.);
+  vec3 crystal = color * vec3(.87,.95,1.) + vec3(.52,.75,1.) * (.08 + edge*.58);
+  crystal += .20 * pow(max(normal.y,0.), 6.);
+  if (point.z > .313 && r < .282) {
+    float pupil = smoothstep(.092, .185, r);
+    vec3 optics = vec3(.009,.031,.066) + transmission * (.08 + pupil*.43);
+    optics += vec3(.37,.67,1.) * reflection * (.08 + pupil*.24);
+    optics += vec3(.35,.63,1.) * (1. - smoothstep(.0,.012,abs(r-.232))) * .62;
+    optics += pow(max(dot(reflectDir,normalize(vec3(-.53,.23,1.))),0.),128.) * .92;
+    crystal = optics;
+  }
+  return mix(color,crystal,uForm);
 }
 `
