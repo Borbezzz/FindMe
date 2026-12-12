@@ -19,17 +19,17 @@ async function setup(){
     remove:paths=>paths.forEach(p=>files.delete(p))
   }
   const bridge=guestBridge({store,origin,now,signingKey:Buffer.alloc(32,4)})
-  const call=events(store,'test',now,{notifyApproved:x=>notifications.push(x),revoke:x=>revocations.push(x)})
+  const call=events(store,'test',now,{notifyApproved:x=>{notifications.push(x);return 'queued'},revoke:x=>revocations.push(x)})
   const h=await call({action:'create',code:'test',name:'test'})
   const invite=await call({...h,action:'invite',keys:await createHostKeys(h)})
   const join={invitation:origin+'/event.html#'+new URLSearchParams(invite),scope,senderHash:'sender-hash',issuedAt:now(),operationId:'join1'}
   const jpeg=Buffer.concat([Buffer.from([255,216,255]),Buffer.alloc(22),Buffer.from([255,217])]).toString('base64')
   await call({...h,action:'upload',jpeg,consent:true})
   const {photos}=await call({...h,action:'view'})
-  return {bridge,call,h,join,photos,files,notifications,revocations,now,advance:ms=>clock+=ms}
+  return {bridge,call,h,join,photos,files,notifications,revocations,now,advance:ms=>clock+=ms,jpeg}
 }
 test('JOIN is bound to sender, rejects foreign links and consumes a camera invitation once',async()=>{
-  const {bridge:b,call,h,join,photos,notifications,revocations,now}=await setup()
+  const {bridge:b,call,h,join,photos,notifications,revocations,now,jpeg}=await setup()
   await assert.rejects(b.redeemGuest({...join,invitation:join.invitation.replace('example','foreign')}))
   const g=await b.redeemGuest(join)
   assert.deepEqual(await b.redeemGuest(join),g)
@@ -55,6 +55,12 @@ test('JOIN is bound to sender, rejects foreign links and consumes a camera invit
   const link=parse(details.url)
   assert.deepEqual((await call({...link,action:'view'})).photos,photos)
   await call(approval)
+  assert.equal(notifications.length,1)
+  assert.deepEqual(await b.getApproval(notifications[0]),details)
+  const second=Buffer.from(jpeg,'base64')
+  second[3]=1
+  await call({...h,action:'upload',jpeg:second.toString('base64'),consent:true})
+  await call({...approval,photos:(await call({...h,action:'view'})).photos})
   assert.equal(notifications[1].late,true)
   assert.equal(await b.getApproval(notifications[0]),null)
   await assert.rejects(call({...link,action:'view'}))
@@ -109,6 +115,7 @@ test('a new JOIN after STOP does not revive an old camera link or accept a delay
   const next=await b.redeemGuest({...join,issuedAt:now(),operationId:'join2'})
   assert.notEqual(next.grantId,g.grantId)
   await b.cancelScope(stop)
+  assert.deepEqual(await b.cancelScope({...stop,erase:true,operationId:'delete1'}),{revoked:false,erased:false})
   assert.deepEqual(await b.getGrant(next),next)
   await assert.rejects(call({...parse(camera.url),action:'view'}))
   await assert.rejects(b.redeemGuest(join))

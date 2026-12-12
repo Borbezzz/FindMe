@@ -1,6 +1,7 @@
 import {store} from '../lib/event-store.js'
 import {BlobPreconditionFailedError} from '@vercel/blob'
 import {events,Problem} from '../lib/events.js'
+import {notifyApproved,revoke} from '../lib/linq/preview.js'
 
 export default async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store')
@@ -9,7 +10,7 @@ export default async function handler(req,res){
   if(!process.env.FINDME_HOST_CODE || !(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID))
     return res.status(503).json({error:'Hosted albums are disabled. Use the on-device finder instead.'})
   try{
-    const result=await events(store,process.env.FINDME_HOST_CODE)(req.body)
+    const result=await events(store,process.env.FINDME_HOST_CODE,Date.now,{notifyApproved,revoke})(req.body)
     if(Buffer.isBuffer(result)){
       res.setHeader('Content-Type','image/jpeg')
       return res.end(result)

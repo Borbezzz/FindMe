@@ -1,17 +1,10 @@
 import {createPreviewRuntime} from '../lib/linq/preview.js'
+import {drainAll} from '../lib/linq/runtime.js'
 
-// Run on the trusted preview server with its environment. This is not a public
-// endpoint; A can schedule the same runtime.drain() method on a private runner.
+// Trusted preview runner only. Resume erasures, persisted dispatches and
+// pending event approvals. Log aggregate counts only.
 try {
-  const runtime = createPreviewRuntime()
-  const totals = {processed: 0, failed: 0}
-  let cursor
-  do {
-    const batch = await runtime.drain({cursor})
-    totals.processed += batch.processed
-    totals.failed += batch.failed
-    cursor = batch.cursor
-  } while (cursor)
+  const totals = await drainAll(createPreviewRuntime())
   process.stdout.write(JSON.stringify(totals) + '\n')
   if (totals.failed) process.exitCode = 1
 } catch {
