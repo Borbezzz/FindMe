@@ -75,7 +75,7 @@ export function quality({box,score},c){
 export async function referenceFace(url){
   const c=await decode(url)
   const detections=await detect(c)
-  if(detections.length!==1)throw new Error('Use a selfie with one clear face or request manual selection.')
+  if(detections.length!==1)throw new Error('Choose a selfie with one clear face and try again.')
   const problem=quality(detections[0].detection,c)
   if(problem)throw new Error(problem)
   return detections[0].descriptor

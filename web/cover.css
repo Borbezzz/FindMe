@@ -32,9 +32,9 @@ footer{justify-content:flex-end;min-height:32px}
   main{padding-top:14vh}
   main p{font-size:19px;max-width:17em;margin:13px 0 28px}
   .actions{gap:20px;font-size:15px}
-  .actions a{padding:16px 18px;gap:14px}
+  .actions .cta{padding:16px 18px;gap:14px}
 }
-@media(max-width:360px){.actions{font-size:14px;gap:12px}.actions a{padding:13px 15px;gap:10px}}
+@media(max-width:360px){.actions{font-size:14px;gap:12px}.actions .cta{padding:13px 15px;gap:10px}}
 @media(max-height:520px) and (orientation:landscape){
   body{padding-block:16px}
   h1{font-size:min(9.5vw,21vh)}
@@ -44,5 +44,5 @@ footer{justify-content:flex-end;min-height:32px}
 @media(max-width:680px) and (orientation:landscape){
   main p{font-size:17px;max-width:57vw}
   .actions{gap:16px;font-size:14px}
-  .actions a{min-height:44px;padding:13px 16px;gap:10px}
+  .actions .cta{min-height:44px;padding:13px 16px;gap:10px}
 }

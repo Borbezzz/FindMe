@@ -130,15 +130,15 @@ test('outbox survives a lost send response and a fresh consumer without minting 
   assert.equal(f.calls.posts, 2)
 })
 
-test('attachments are rejected without downloading; manual requests need a valid grant', async () => {
+test('attachments are rejected without downloading and MANUAL never bypasses selfie consent', async () => {
   const f = setup(), consumer = f.make()
   await consumer.processMessage(f.message('', {parts: [{type: 'media'}]}))
   assert.match([...f.sent.values()][0], /not downloaded/)
   assert.equal(f.calls.redeem, 0)
-  assert.equal(await consumer.processMessage(f.message('MANUAL')), 'cancelled')
+  assert.equal(await consumer.processMessage(f.message('MANUAL')), 'sent')
   await consumer.processMessage(f.message(`JOIN ${f.invitation}`))
   await consumer.processMessage(f.message('MANUAL'))
-  assert.equal(f.calls.manual, 1)
+  assert.equal(f.calls.manual, 0)
 })
 
 test('current private chat and exact recipient are checked before every send', async () => {
@@ -330,7 +330,7 @@ async function integration() {
     notifyApproved: ids => runtime.notifyApproved(ids), revoke: ids => runtime.revoke(ids)
   })
   const host = await service({action: 'create', code: 'synthetic-host-code', name: 'Synthetic event'})
-  const invite = await service({...host, action: 'invite'})
+  const invite = await service({...host, action: 'invite', keys: await createHostKeys(host)})
   const queue = async (text, createdAt = f.now()) => {
     const m = {...f.message(text, {createdAt}), sender: f.sender}
     await enqueueMessage(m, f.key, f.now(), f.storage)
@@ -350,14 +350,9 @@ async function integration() {
   }
   const galleries = () => [...f.sent.values()].filter(text => text.includes('private gallery:'))
   const join = 'JOIN ' + inviteUrl
-  const manual = async () => {
-    assert.equal(await send(join), 'sent')
-    assert.equal(await send('MANUAL'), 'sent')
-  }
   const withSearch = async () => {
-    await service({...host, action: 'invite', keys: await createHostKeys(host)})
     assert.equal(await send(join), 'sent')
-    const url = new URL([...f.sent.values()][0].match(/https:\/\/\S+/)[0])
+    const url = new URL([...f.sent.values()].at(-1).match(/https:\/\/\S+/)[0])
     const access = Object.fromEntries(new URLSearchParams(url.hash.slice(1)))
     const {pub} = await service({...access, action: 'view'})
     const search = await seal(host.event, pub, [Array(128).fill(0.02)])
@@ -374,11 +369,11 @@ async function integration() {
     }
   }
   const drain = async limit => assert.equal((await drainAll(runtime, limit)).failed, 0)
-  return {...f, service, host, invite, inviteUrl, join, manual, withSearch, view, info, session, queue, consume,
+  return {...f, service, host, invite, inviteUrl, join, withSearch, view, info, session, queue, consume,
     send, upload, galleries, restart, failWrite, drain}
 }
 
-test('real A bridge round trip: JOIN URL, manual request, approval, late opt-in, STOP, rejoin and DELETE', async () => {
+test('real A bridge round trip: JOIN URL, selfie request, approval, late opt-in, STOP, rejoin and DELETE', async () => {
   const f = await integration()
   const {service, host, invite, inviteUrl, send} = f
   assert.equal(await send(`JOIN ${inviteUrl}`), 'sent')
@@ -386,6 +381,10 @@ test('real A bridge round trip: JOIN URL, manual request, approval, late opt-in,
   const cameraAccess = Object.fromEntries(new URLSearchParams(camera.hash.slice(1)))
   assert.equal((await service({...cameraAccess, action: 'view'})).role, 'invite')
   assert.equal(await send('MANUAL'), 'sent')
+  assert.equal((await f.view()).requests.length, 0)
+  const {pub} = await service({...cameraAccess,action:'view'})
+  const search = await seal(host.event,pub,[Array(128).fill(.02)])
+  await service({...cameraAccess,action:'request',label:'Guest',search,consent:true})
   const approval = await f.upload()
   await service(approval)
   assert.equal(f.sent.size, 3)
@@ -418,7 +417,9 @@ test('real A bridge round trip: JOIN URL, manual request, approval, late opt-in,
   await assert.rejects(service({...galleryAccess, action: 'view'}))
   assert.equal(await send('ALERTS ON'), 'cancelled', 'STOP requires a new host invite session')
   assert.equal(await send(`JOIN ${invite.event}.${invite.secret}`), 'sent')
-  await send('MANUAL')
+  const next = new URL([...f.sent.values()].at(-1).match(/https:\/\/\S+/)[0])
+  const grant = Object.fromEntries(new URLSearchParams(next.hash.slice(1)))
+  await service({...grant,action:'request',label:'Guest',search,consent:true})
   const view = await service({...host, action: 'view'})
   assert.equal(view.requests.length, 1)
   assert.equal(await send('DELETE'), 'deleted')
@@ -429,7 +430,7 @@ test('real A bridge round trip: JOIN URL, manual request, approval, late opt-in,
 test('delayed STOP cannot swallow DELETE, even with the same command timestamp', async () => {
   for (const offset of [1000, 0]) {
     const f = await integration()
-    await f.manual()
+    await f.withSearch()
     const grant = (await f.session()).grant
     const t = f.now() + 1
     f.tick(2001)
@@ -448,11 +449,11 @@ test('delayed STOP cannot swallow DELETE, even with the same command timestamp',
 
 test('delayed controls from before a fresh JOIN leave the new session untouched', async () => {
   const f = await integration()
-  await f.manual()
+  await f.withSearch()
   await f.send('STOP')
   f.tick()
   const old = f.now()
-  await f.manual()
+  await f.withSearch()
   const session = await f.session()
   const {requests} = await f.view()
   for (const text of ['STOP', 'DELETE']) {
@@ -467,7 +468,7 @@ test('delayed controls from before a fresh JOIN leave the new session untouched'
 test('interrupted DELETE resumes after purge via delivery retry or drain across restarts', async () => {
   for (const viaDrain of [false, true]) {
     const f = await integration()
-    await f.manual()
+    await f.withSearch()
     f.flags.failPost = true
     await f.service(await f.upload())
     f.flags.failPost = false
@@ -508,7 +509,7 @@ test('interrupted DELETE resumes after purge via delivery retry or drain across 
 test('first gallery survives failure before dispatch persistence and retries the original approval', async () => {
   for (const viaDrain of [true, false]) {
     const f = await integration()
-    await f.manual()
+    await f.withSearch()
     await f.send('ALERTS OFF')
     const approval = await f.upload()
     f.failWrite('linq/state/dispatch/')
@@ -534,7 +535,7 @@ test('first gallery survives failure before dispatch persistence and retries the
 
 test('lost gallery response retries one original message key after durable handoff', async () => {
   const f = await integration()
-  await f.manual()
+  await f.withSearch()
   f.flags.lostResponse = true
   const count = f.calls.posts
   await f.service(await f.upload())
@@ -550,7 +551,7 @@ test('lost gallery response retries one original message key after durable hando
 test('pending gallery recovery rechecks STOP, revocation, removal, expiry and supersession', async () => {
   for (const action of ['STOP', 'revoke', 'remove', 'expire', 'replace']) {
     const f = await integration()
-    await f.manual()
+    await f.withSearch()
     const approval = await f.upload()
     f.failWrite('linq/state/dispatch/')
     await f.service(approval)
@@ -566,7 +567,7 @@ test('pending gallery recovery rechecks STOP, revocation, removal, expiry and su
 
 test('DELETE blocks JOIN until the final delivery scrub succeeds', async () => {
   const f = await integration()
-  await f.manual()
+  await f.withSearch()
   const id = await f.queue('DELETE')
   f.failWrite(inboxPath(id))
   await assert.rejects(f.consume(id), /simulated write failure/)
@@ -580,7 +581,7 @@ test('DELETE blocks JOIN until the final delivery scrub succeeds', async () => {
 
 test('a failed event acknowledgement reuses the durable receipt without sending twice', async () => {
   const f = await integration()
-  await f.manual()
+  await f.withSearch()
   const approval = await f.upload()
   f.flags.beforeLookup = () => f.failWrite(f.host.event + '/info')
   await f.service(approval)
@@ -594,7 +595,7 @@ test('a failed event acknowledgement reuses the durable receipt without sending 
 
 test('renewal and removal-only approvals rotate links without late alerts', async () => {
   const f = await integration()
-  await f.manual()
+  await f.withSearch()
   await f.send('ALERTS ON')
   const first = await f.upload()
   const both = await f.upload()
@@ -614,7 +615,7 @@ test('renewal and removal-only approvals rotate links without late alerts', asyn
 
 test('a delayed acknowledgement cannot clear a newer pending release', async () => {
   const f = await integration()
-  await f.manual()
+  await f.withSearch()
   await f.send('ALERTS ON')
   const first = await f.upload()
   f.flags.beforeLookup = async () => {
@@ -636,7 +637,7 @@ test('a delayed acknowledgement cannot clear a newer pending release', async () 
 
 test('ALERTS OFF cancels a pending late gallery before recovery', async () => {
   const f = await integration()
-  await f.manual()
+  await f.withSearch()
   await f.service(await f.upload())
   await f.send('ALERTS ON')
   f.failWrite('linq/state/dispatch/')
@@ -734,7 +735,7 @@ test('files-only recovery cannot acknowledge a failed Linq revocation', async ()
 test('older alert preferences cannot override newer ones and OFF wins a tie', async () => {
   for (const [old, current, gap] of [['ON','OFF',1], ['ON','OFF',0], ['OFF','ON',1]]) {
     const f = await integration()
-    await f.manual()
+    await f.withSearch()
     f.tick()
     const delayed = await f.queue('ALERTS ' + old)
     f.tick(gap)
@@ -750,11 +751,11 @@ test('older alert preferences cannot override newer ones and OFF wins a tie', as
 
 test('a delayed opt-in cannot transfer to a new JOIN or revive earlier late releases', async () => {
   const f = await integration()
-  await f.manual()
+  await f.withSearch()
   await f.send('STOP')
   f.tick()
   const stale = await f.queue('ALERTS ON')
-  await f.manual()
+  await f.withSearch()
   assert.equal(await f.consume(stale), 'cancelled')
   assert.equal((await f.session()).alerts, false)
   await f.service(await f.upload())
@@ -770,7 +771,7 @@ test('a delayed opt-in cannot transfer to a new JOIN or revive earlier late rele
 test('a newer JOIN remains queued across delayed DELETE and host revocation recovery', async () => {
   for (const kind of ['delete', 'dismiss']) {
     const f = await integration()
-    await f.manual()
+    await f.withSearch()
     const old = await f.queue('private command')
     f.tick()
     const deletion = await f.queue('DELETE')
@@ -791,7 +792,7 @@ test('a newer JOIN remains queued across delayed DELETE and host revocation reco
 
 test('expired linked galleries require explicit verified renewal without a new notification', async () => {
   const f = await integration()
-  await f.manual()
+  await f.withSearch()
   const approval = await f.upload()
   await f.service(approval)
   const old = (await f.info()).requests[0].release

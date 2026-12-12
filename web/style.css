@@ -85,6 +85,9 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 #guestPreview p{margin:0;overflow-wrap:anywhere}
 #guestPreview button{margin:8px 10px 0 0}
 #guestPreview #matchNote{color:var(--glow);margin-top:6px}
+#byText{display:grid;justify-items:start;gap:10px;margin:0 0 24px}
+#byText .secondary{display:inline-flex;align-items:center;min-height:44px;margin:0}
+#smsHint{margin:0;line-height:1.45}
 #request .text{margin:12px 0}
 #second p{font-size:14px}
 #report h3{font-family:Newsreader,Georgia,serif;letter-spacing:-.045em;margin:24px 0 8px}

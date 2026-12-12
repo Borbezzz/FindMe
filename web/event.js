@@ -76,21 +76,23 @@ async function view(){
   const host=event.role==='host'
   el('title').textContent=event.name
   el('description').textContent={
-    invite:'Request your photos from the host.',
+    invite:'Add a selfie to find your photos. Your organiser will review the matches.',
     guest:event.photos.length?'Your host has shared these photos.':event.until?'Your selection is no longer available.':'Waiting for host review. This page checks for photos every 15 seconds for 10 minutes.',
-    host:'Your private host page',upload:'Send photos to the host. This link only accepts uploads.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
+    host:'Your private host page',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
   if(event.role==='invite'){
+    if(!event.pub||!crypto.subtle){
+      el('description').textContent=event.pub
+        ?'Open this invite in a browser that supports secure connections to use your selfie.'
+        :'Ask the organiser to open Invite guests again. Then refresh this page to add your selfie.'
+      return
+    }
     if(event.line){
       el('sms').href='sms:'+event.line+'?body='+encodeURIComponent('JOIN '+auth.event+'.'+auth.secret)
-      el('smsHint').textContent=(event.sandbox?'Linq test phone only. ':'')+'Your messaging app will open. Send the invitation, never a selfie.'
+      el('smsHint').textContent=(event.sandbox?'Linq test phone only. ':'')+'Text the invitation to get a private selfie link. Keep your selfie out of chat.'
       reveal('byText')
     }
     hostPublicKey=event.pub
     reveal('request')
-    if(!hostPublicKey||!crypto.subtle){
-      el('face').parentElement.hidden=true
-      tell('Manual requests only. Ask the host for a new invite to enable private matching.')
-    }
     return
   }
   if(event.role==='guest'){
@@ -103,10 +105,9 @@ async function view(){
   if(host){
     el('requests').replaceChildren()
     reveal('host','danger','review')
-    el('invite').onclick=()=>displayLink({event:auth.event,secret:event.contributor},'Anyone with this link can contribute photos.')
+    reveal('add')
   }
-  if(host||event.role==='upload')reveal('add')
-  if(event.role==='upload')return
+  if(event.role==='upload'){el('description').textContent='This upload link is no longer available.';return}
   tell(event.photos.length?'Loading photos…':'')
   reveal('panel')
   el('expiry').textContent='Access ends '+new Date(event.until||event.expires).toLocaleString()+'.'
@@ -260,7 +261,7 @@ async function suggest(queries){
   }finally{queries.forEach(q=>q.fill(0))}
 }
 action('revoke',async()=>{
-  if(!confirm('Cancel all requests, remove their face measurements and disable guest, gallery and upload links?'))return
+  if(!confirm('Cancel all requests, remove their face measurements and disable guest and gallery links?'))return
   await api('revoke')
   await view()
   tell('Previous links revoked.')
@@ -310,7 +311,8 @@ function renderRequests(items){
   }
 }
 action('guestLink',async()=>{
-  const keys=crypto.subtle?await createHostKeys(auth):undefined
+  if(!crypto.subtle)throw new Error('Open this page over HTTPS to create a private selfie invite.')
+  const keys=await createHostKeys(auth)
   displayLink(await api('invite',{keys}),'Guests can request photos here. Only share this QR with attendees.')
 })
 action('suggest',async()=>{
@@ -345,29 +347,27 @@ el('face').onchange=()=>{
   el('agree').hidden=el('clearFace').hidden=el('second').hidden=!chosen
   el('permission').required=chosen
   el('removeSecond').onclick()
-  el('faceName').textContent=chosen?'Change your selfie':'Add an optional selfie'
+  el('faceName').textContent=chosen?'Change your selfie':'Add your selfie'
 }
 el('clearFace').onclick=()=>{el('face').value='';el('face').onchange()}
 action('request',async()=>{
   const files=[el('face').files[0],el('face2').files[0]].filter(Boolean)
   const consent=el('permission').checked
-  if(files.length&&(!hostPublicKey||!consent))throw new Error('Review the private search consent first.')
+  if(!files.length)throw new Error('Choose a clear selfie first.')
+  if(!hostPublicKey||!consent)throw new Error('Review the private search consent first.')
   const queries=[]
   const controls=el('request').querySelectorAll('button,input')
   controls.forEach(c=>c.disabled=true)
   try{
-    let search
-    if(files.length){
-      tell('Checking your selfie on this device…')
-      await ready()
-      for(const file of files){
-        if(file.size>15*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))
-          throw new Error('Choose JPG, PNG or WebP under 15 MB.')
-        const url=URL.createObjectURL(file)
-        try{queries.push(await referenceFace(url))}finally{URL.revokeObjectURL(url)}
-      }
-      search=await seal(auth.event,hostPublicKey,queries)
+    tell('Checking your selfie on this device…')
+    await ready()
+    for(const file of files){
+      if(file.size>15*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))
+        throw new Error('Choose JPG, PNG or WebP under 15 MB.')
+      const url=URL.createObjectURL(file)
+      try{queries.push(await referenceFace(url))}finally{URL.revokeObjectURL(url)}
     }
+    const search=await seal(auth.event,hostPublicKey,queries)
     const result=await api('request',{label:el('label').value,search,consent})
     el('request').reset()
     enter(result)

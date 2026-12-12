@@ -1,6 +1,10 @@
 const el=id=>document.getElementById(id)
 el('guide').onclick=()=>el('instructions').showModal()
 el('open').onclick=()=>el('join').showModal()
+if(location.hash==='#join'){
+  history.replaceState(null,'',location.pathname+location.search)
+  el('join').showModal()
+}
 for(const close of document.querySelectorAll('.close'))close.onclick=()=>close.closest('dialog').close()
 document.querySelector('#join form').onsubmit=e=>{
   e.preventDefault()

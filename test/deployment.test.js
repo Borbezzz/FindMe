@@ -1,3 +1,4 @@
+import {createHostKeys} from '../web/private-search.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import handler from '../api/event.js'
@@ -20,7 +21,7 @@ test('only an authorised host invite and its guest page offer the configured tes
     {setHeader(){},status(code){assert.fail('HTTP '+code)},json(value){return value}})
   const host=await invoke({action:'create',name:'test',code:'test'})
   assert.equal(host.line,undefined)
-  const guest=await invoke({...host,action:'invite'})
+  const guest=await invoke({...host,action:'invite',keys:await createHostKeys(host)})
   assert.equal(guest.line,process.env.LINQ_NUMBER)
   assert.equal(guest.sandbox,true)
   const view=await invoke({event:guest.event,secret:guest.secret,action:'view'})

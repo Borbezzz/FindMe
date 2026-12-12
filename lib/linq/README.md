@@ -6,11 +6,11 @@ Messaging implementation for [issue 1](https://github.com/Borbezzz/FindMe/issues
 
 Send `JOIN <guest URL>` or `JOIN <event.secret>` using the host-issued invite. The verified sender and private chat are bound to one active event. The reply contains a retry-stable, one-request browser link lasting at most ten minutes. The browser handles adult opt-in, local capture, encrypted measurements and manual review. Messaging neither collects selfies nor establishes identity.
 
-`MANUAL` creates a review request without a selfie. The host independently verifies the guest and approves a release. B retrieves that release from A, checks the event/grant/approval binding, and sends only the approved private URL. Caller-provided URLs and approval booleans are never used.
+A guest request requires a selfie search and consent through the private browser link. The host independently verifies the guest and approves a release. B retrieves that release from A, checks the event/grant/approval binding, and sends only the approved private URL. Caller-provided URLs and approval booleans are never used.
 
 `ALERTS ON` opts into later approved releases for this event; alerts default off. `ALERTS OFF` disables late alerts. `STOP` (also UNSUBSCRIBE, CANCEL, END or QUIT) stops replies/alerts, closes linked access and removes the search through A's cancellation fence. A new JOIN is required afterward. `DELETE` additionally removes the request/grant and scrubs B's inbox/outbox. STOP/DELETE take precedence over attachments and other text parts. No reply is attempted after STOP; the provider may independently acknowledge it.
 
-Attachments receive a browser/manual-flow explanation. Their URLs, IDs, filenames and sizes are discarded at parsing; no media is fetched. Group and outbound messages are ignored. Before every send B rereads Linq's chat, requires the same single external recipient, and rechecks cancellation and host approval. A send already accepted by Linq cannot be recalled by a later STOP. DELETE cannot remove saved device copies or provider-side messages.
+Attachments receive instructions for the private selfie link. Their URLs, IDs, filenames and sizes are discarded at parsing; no media is fetched. Group and outbound messages are ignored. Before every send B rereads Linq's chat, requires the same single external recipient, and rechecks cancellation and host approval. A send already accepted by Linq cannot be recalled by a later STOP. DELETE cannot remove saved device copies or provider-side messages.
 
 ## Durability and privacy
 
@@ -67,7 +67,7 @@ Subscribe to `message.received` at `https://<host>/api/linq?version=2026-02-03`.
 
 ## Verification and remaining evidence
 
-Run `npm test` and `npm run build`. Tests cover the actual signed handler, crypto, conditional writes, concurrent callbacks, lost responses, same-face scoring, group/recipient changes, cancellation races, deletion retries and expiry. The A/B integration test creates a synthetic event, joins through the real bridge, requests manual review, approves a gallery, opts into a late release, stops, rejoins and deletes. Blob/Linq are fake adapters; no real photos or phones are used.
+Run `npm test` and `npm run build`. Tests cover the actual signed handler, crypto, conditional writes, concurrent callbacks, lost responses, same-face scoring, group/recipient changes, cancellation races, deletion retries and expiry. The A/B integration test creates a synthetic event, joins through the real bridge, submits a synthetic encrypted search, approves a gallery, opts into a late release, stops, rejoins and deletes. Blob/Linq are fake adapters; no real photos or phones are used.
 
 Before a closed preview pilot, confirm sponsor access and the actual UK number/device/protocol path. Test JOIN, synthetic attachment rejection, approval, late opt-in, STOP/DELETE, repeated callbacks and outages on real devices. Record only random references, counts, timing and coarse outcomes. A valid +44 number or mocked iMessage response is not evidence of successful UK texting. No UK delivery capability is verified here.
 

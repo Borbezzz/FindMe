@@ -1,6 +1,6 @@
 # FindMe
 
-Open [FindMe](https://findme-shipmas.vercel.app). Choose **Find my photos** to scan an album on this device. Use **I have an invite** to open a host’s private link. See the [cover image and original prompt](docs/cover.md).
+Open [FindMe](https://findme-shipmas.vercel.app). Choose **Find my photos** to paste the organiser’s private invitation link. You can also scan the event QR code. See the [cover image and original prompt](docs/cover.md).
 
 ## Local development
 
@@ -20,9 +20,9 @@ See the [product requirements and A/B ownership](PRD.md).
 
 ## Private event pilot
 
-Open [Host event](https://findme-shipmas.vercel.app/event.html). Only hosts need the host code. Keep the generated host address private. Give contributors the upload link. Use Refresh to load new contributions. Select photos manually or suggest matches from a guest selfie with permission. Check every selection. A gallery link works for anyone holding it for up to an hour. Revoke shared links invalidates all guest and upload links. Delete event removes access and requests deletion of its photos.
+Open [Host event](https://findme-shipmas.vercel.app/event.html). Only hosts need the host code. Keep the generated host address private. Only the organiser can upload photos. Use **Invite guests** to create a private selfie link. Select photos manually or suggest matches from a guest selfie with permission. Check every selection. A gallery link works for anyone holding it for up to an hour. Revoke shared links invalidates all guest and gallery links. Delete event removes access and requests deletion of its photos.
 
-Guests can scan a separate QR code from **Invite guests**. They enter their name and can request manual review or process one or two selfies locally. Only encrypted face measurements leave the guest device for matching. They keep the private request address. The host selects a request, reviews suggested or manually selected photos, verifies the guest and approves the selection. The guest checks for photos and can download them individually or as a ZIP. Matching access ends within an hour. Approval or withdrawal requests deletion of encrypted measurements. A host can remove a request or delete specific photos.
+Guests can scan a separate QR code from **Invite guests**. They enter their name, choose one or two selfies and consent to matching. Their browser processes the selfies locally. Only encrypted face measurements leave the guest device for matching. They keep the private request address. The host selects a request, reviews suggested or manually selected photos, verifies the guest and approves the selection. The guest checks for photos and can download them individually or as a ZIP. Matching access ends within an hour. Approval or withdrawal requests deletion of encrypted measurements. A host can remove a request or delete specific photos.
 
 The local static server supports the on-device finder. The hosted pilot requires a Vercel Node function, a private Blob store, and a strong production secret named `FINDME_HOST_CODE`. Never expose credentials through client-side variables. The host page uses browser JPEG conversion, up to 1800 px, with a 3 MB transport cap. The event limit is 30 photos. Access expires after 24 hours. Blob TTL cleanup runs later and can take more than 24 hours after the last write. Use approved test media until the privacy review and retrieval gates in PRD.md are complete.
 
