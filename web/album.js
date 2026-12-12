@@ -84,21 +84,18 @@ export function album(auth,api){
     clear(){prune(new Set());results.clear()}}
 }
 
-// Limit concurrent reads. The observer watches the visible part of the scrollable grid.
+// Start reads near the viewport. Once started, keep the same promise and
+// object URL for scrolling, previewing and saving until the tile is removed.
 export function photoLoader(api){
-  const queue=new Set()
+  const queue=new Set(),tiles=new Set()
   let running=0
   const observer=new IntersectionObserver(entries=>{
     for(const {target,isIntersecting} of entries){
-      target.inRange=isIntersecting
-      if(isIntersecting)queue.add(target)
-      else{
-        queue.delete(target)
-        target.releasePreview?.()
-      }
+      if(isIntersecting&&tiles.has(target)&&!target.url)queue.add(target)
+      else queue.delete(target)
     }
     drain()
-  },{rootMargin:'140px'})
+  },{rootMargin:'240px'})
   function drain(){
     while(running<4&&queue.size){
       const tile=queue.values().next().value
@@ -110,23 +107,16 @@ export function photoLoader(api){
   }
   function watch(id,tile,image,{host,browsing}){
     let loading
+    tiles.add(tile)
     image.decoding='async'
-    // Keep only nearby originals in memory while browsing a large shared album.
-    // The lightbox holds a separate URL while it's open.
-    if(browsing)tile.releasePreview=()=>{
-      if(!tile.url)return
-      image.removeAttribute('src')
-      URL.revokeObjectURL(tile.url)
-      tile.url=loading=null
-    }
     tile.load=()=>{
       if(!loading)loading=api('photo',{id}).then(blob=>{
-        if(!tile.isConnected)return
+        if(!tiles.has(tile))return
+        observer.unobserve(tile)
+        queue.delete(tile)
         tile.url=URL.createObjectURL(blob)
         image.src=tile.url
         if(!host&&!browsing)tile.href=tile.url
-        if(!browsing)observer.unobserve(tile)
-        else if(!tile.inRange)tile.releasePreview()
         return blob
       }).catch(error=>{
         loading=null
@@ -137,9 +127,14 @@ export function photoLoader(api){
     }
     observer.observe(tile)
   }
-  return {watch,clear(){
+  function remove(tile){
+    queue.delete(tile)
+    tiles.delete(tile)
+    observer.unobserve(tile)
+    if(tile.url)URL.revokeObjectURL(tile.url)
+  }
+  return {watch,remove,clear(){
+    for(const tile of tiles)remove(tile)
     observer.disconnect()
-    queue.clear()
-    for(const tile of document.querySelectorAll('#grid > *'))if(tile.url)URL.revokeObjectURL(tile.url)
   }}
 }

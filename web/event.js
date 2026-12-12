@@ -214,16 +214,27 @@ async function view(snapshot){
   el('expiry').textContent='Access ends '+new Date(event.until||event.expires).toLocaleString()+'.'
   el('heading').textContent=host?'Event photos':browsing?'All photos':'Your photos'
   el('count').textContent=event.photos.length+(event.photos.length===1?' photo':' photos')
-  previews.clear()
-  el('grid').replaceChildren()
-  images.clear()
+  // An organiser refresh can change requests without changing any photos.
+  const grid=el('grid'),priorScroll=grid.scrollTop
+  const current=new Set(event.photos)
+  for(const [id,{tile}] of images)if(!current.has(id)){
+    previews.remove(tile)
+    tile.remove()
+    images.delete(id)
+  }
   resetSelection()
   el('download').hidden=true
-  if(!event.photos.length)el('grid').textContent=host?'Add photos to start matching requests.':'No photos yet.'
-  for(const id of event.photos){
+  if(!images.size)grid.textContent=event.photos.length?'':host?'Add photos to start matching requests.':'No photos yet.'
+  for(const [index,id] of event.photos.entries()){
+    const existing=images.get(id)
+    if(existing){
+      existing.tile.querySelector('img').alt='Photo '+(index+1)
+      existing.tile.querySelector('.shotGroup')?.remove()
+      continue
+    }
     const tile=document.createElement(host||browsing?'button':'a')
     const img=new Image()
-    img.alt='Photo '+(images.size+1)
+    img.alt='Photo '+(index+1)
     tile.append(img)
     if(host)tile.onclick=()=>{
       if(busy)return
@@ -231,14 +242,13 @@ async function view(snapshot){
       update()
       hideLink()
     }
-    else if(browsing){
-      const index=images.size
-      tile.onclick=()=>preview(index)
-    }else tile.download='FindMe-'+(images.size+1)+'.jpg'
+    else if(browsing)tile.onclick=()=>preview(index)
+    else tile.download='FindMe-'+(index+1)+'.jpg'
     images.set(id,{tile})
-    el('grid').append(tile)
+    grid.append(tile)
     previews.watch(id,tile,img,{host,browsing})
   }
+  grid.scrollTop=priorScroll
   tell('')
   if(host){
     el('compare').hidden=images.size<2||images.size>30||!event.groupChecks
@@ -251,17 +261,14 @@ async function view(snapshot){
   el('download').hidden=host||browsing||!event.photos.length
   if(event.role==='guest')el('panel').hidden=!event.photos.length
 }
-let position=-1,previewUrl
+let position=-1
 async function preview(index){
   if(index<0||index>=images.size)return
   const {tile}=Array.from(images.values())[index]
   position=index
-  let photo
-  try{photo=await tile.load()}catch{tell('Could not load that photo. Try again.');return}
-  if(position!==index)return
-  if(previewUrl)URL.revokeObjectURL(previewUrl)
-  previewUrl=URL.createObjectURL(photo)
-  el('fullPhoto').src=el('savePhoto').href=previewUrl
+  try{await tile.load()}catch{tell('Could not load that photo. Try again.');return}
+  if(position!==index||!tile.url)return
+  el('fullPhoto').src=el('savePhoto').href=tile.url
   el('fullPhoto').alt='Photo '+(index+1)
   el('photoPosition').textContent=(index+1)+' of '+images.size
   el('savePhoto').download='FindMe-'+(index+1)+'.jpg'
@@ -272,8 +279,6 @@ async function preview(index){
 el('closePhoto').onclick=()=>el('lightbox').close()
 el('lightbox').onclose=()=>{
   position=-1
-  URL.revokeObjectURL(previewUrl)
-  previewUrl=null
   el('fullPhoto').removeAttribute('src')
   el('savePhoto').removeAttribute('href')
 }
@@ -374,9 +379,12 @@ action('query',async e=>{
   }finally{URL.revokeObjectURL(url)}
 },'onchange')
 function resetRanking(){
+  const grid=el('grid')
+  let next=grid.firstElementChild
   for(const {tile} of images.values()){
     tile.querySelector('.suggestion')?.remove()
-    el('grid').append(tile)
+    if(tile!==next)grid.insertBefore(tile,next)
+    next=tile.nextElementSibling
   }
 }
 function showMatches(hits){
