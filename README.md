@@ -168,4 +168,8 @@ Follow the [Linq setup](lib/linq/README.md#server-configuration) for messaging. 
 
 [Product brief](PRD.md) · [Matching design](docs/private-search.md) · [Cover art and credits](docs/cover.md) · [Face API licence](https://findme-shipmas.vercel.app/face-api-LICENSE.txt)
 
+## Licence
+
+FindMe's own code is available under the [MIT Licence](LICENSE).
+
 Built with help from Codex and Shelled Cloud.

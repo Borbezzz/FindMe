@@ -1,6 +1,7 @@
 {
   "name": "findme",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Private event photo search in your browser",
   "scripts": {
     "test": "node --test",
