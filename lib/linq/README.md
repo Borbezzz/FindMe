@@ -71,6 +71,6 @@ Run `npm test` and `npm run build`. Tests cover the actual signed handler, crypt
 
 Before a closed preview pilot, confirm sponsor access and the actual UK number/device/protocol path. Test JOIN, synthetic attachment rejection, approval, late opt-in, STOP/DELETE, repeated callbacks and outages on real devices. Record only random references, counts, timing and coarse outcomes. A valid +44 number or mocked iMessage response is not evidence of successful UK texting. No UK delivery capability is verified here.
 
-See [worker/README.md](../../worker/README.md) for sandbox consent, configuration, model review and synthetic execution. No production deployment, subscription creation or paid job is included.
+See [worker/README.md](../../worker/README.md) for sandbox consent, configuration, model review and synthetic execution. The deployed app uses a separate [Luxor task](../shot-groups.js) to group similar shots. Linq receives sandbox messages at the production URL. Enabling public messaging requires a provisioned line and a matching subscription.
 
 References: [Linq webhooks](https://docs.linqapp.com/channel/imessage/guides/webhooks/), [Linq sends/idempotency](https://docs.linqapp.com/channel/imessage/guides/messaging/sending-messages), [Linq v3 schemas](https://docs.linqapp.com/channel/imessage/llms-full.txt), [Vercel Blob SDK](https://github.com/vercel/storage/tree/main/packages/blob). The pinned Blob SDK source was checked for conditional writes and uncached reads.

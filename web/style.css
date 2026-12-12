@@ -87,6 +87,8 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 #guestPreview #matchNote{color:var(--glow);margin-top:6px}
 #byText{display:grid;justify-items:start;gap:10px;margin:0 0 24px}
 #byText .secondary{display:inline-flex;align-items:center;min-height:44px;margin:0}
+#byText .textActions{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
+#request #copyJoin{min-height:44px;margin:0}
 #smsHint{margin:0;line-height:1.45}
 #request .text{margin:12px 0}
 #second p{font-size:14px}

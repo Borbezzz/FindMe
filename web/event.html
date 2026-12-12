@@ -29,7 +29,11 @@
 <div id="requests"></div>
 </div>
 <form id="request" hidden>
-<p id="byText" hidden><a id="sms" class="secondary">Start by text ↗</a><small id="smsHint"></small></p>
+<div id="byText" hidden>
+<div class="textActions"><a id="sms" class="secondary">Start by text ↗</a><button type="button" id="copyJoin" class="text">Copy JOIN message</button></div>
+<small id="smsHint" aria-live="polite"></small>
+<input id="joinFallback" aria-label="Private JOIN message" readonly hidden>
+</div>
 <label>Name the host will recognise<input id="label" required maxlength="60" autocomplete="given-name"></label>
 <label class="pick"><input type="file" id="face" required accept="image/jpeg,image/png,image/webp"><b id="faceName">Add your selfie</b><strong>+</strong></label>
 <p>Choose a clear photo with only your face. Your selfie stays on this device.</p>

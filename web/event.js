@@ -87,8 +87,22 @@ async function view(){
       return
     }
     if(event.line){
-      el('sms').href='sms:'+event.line+'?body='+encodeURIComponent('JOIN '+auth.event+'.'+auth.secret)
-      el('smsHint').textContent=(event.sandbox?'Linq test phone only. ':'')+'Text the invitation to get a private selfie link. Keep your selfie out of chat.'
+      const join='JOIN '+auth.event+'.'+auth.secret
+      const hint='Send the JOIN message to '+event.line+' for a private selfie link. Keep photos out of chat.'
+      el('sms').href='sms:'+event.line+'?body='+encodeURIComponent(join)
+      el('smsHint').textContent=(event.sandbox?'Test phone only. ':'')+hint
+      el('copyJoin').onclick=async()=>{
+        try{
+          await navigator.clipboard.writeText(join)
+          el('smsHint').textContent='Copied. '+hint
+        }catch{
+          const field=el('joinFallback')
+          field.value=join
+          field.hidden=false
+          field.select()
+          el('smsHint').textContent='Copy the selected text. '+hint
+        }
+      }
       reveal('byText')
     }
     hostPublicKey=event.pub

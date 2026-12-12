@@ -12,7 +12,11 @@ The local finder accepts up to 500 images and short videos, each up to 40 MB. Us
 
 The finder compares faces in browser memory. It does not upload files. Use only media of consenting adults. A face match can be wrong and cannot prove identity. Start over clears page selections. Hosted events use separate private storage.
 
-The [Luxor worker](worker/README.md) passed a [Sandbox test](worker/luxor-smoke.json) with synthetic data. Real event matching stays in the browser. [Linq messaging](lib/linq/README.md) is limited to configured previews.
+[Linq messaging](lib/linq/README.md) is connected to the deployed app in sandbox mode. Only the designated test phone receives replies. Open a guest invite and choose **Start by text** or **Copy JOIN message**. Send the prepared message to the indicated line. The reply contains a private browser link. After the organiser checks the selection, Linq sends a private gallery link.
+
+With at least two uploaded photos, the organiser can choose **Find similar shots**. The [Luxor Sandbox integration](lib/shot-groups.js) groups similar photos using only contrast scores and pairwise differences. Face matching stays in the browser. Each event allows three checks. The separate [experimental matching worker](worker/README.md) remains disabled for real users.
+
+[Shelled Cloud](https://app.shelled.ai/cloud) helped write the gallery revocation regression test in [test/events.test.js](test/events.test.js). It runs during development and needs no application secret.
 
 Built with Codex. Face detection, landmarks and embeddings use [@vladmandic/face-api](https://github.com/vladmandic/face-api) and its bundled models. The build copies its MIT licence to /face-api-LICENSE.txt.
 
