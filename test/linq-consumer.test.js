@@ -931,7 +931,25 @@ test('stale consent, duplicate images and STOP never authorise downloads',async(
   }
 })
 
-test('a chat release delivers all approved photos in batches without a link',async()=>{
+async function matchChat(f,matching){
+  const {album}=await import('../web/album.js')
+  const {sealIndex}=await import('../web/photo-index.js')
+  const {photos}=await f.call('view')
+  for(const id of photos){
+    const faces=matching?[f.query]:[Float32Array.from(f.query,n=>n+1)]
+    await f.call('index',{id,index:await sealIndex(f.host,id,faces)})
+  }
+  const snapshot=await f.call('view'),[item]=snapshot.requests
+  assert.equal(item.albumSearch,true)
+  const library=album(f.host,f.call)
+  await library.load(snapshot,()=>{})
+  await library.scan(snapshot.requests)
+  const result={id:item.id,scanned:photos,photos:library.hits(item.id)}
+  library.clear()
+  return result
+}
+
+test('a chat search automatically returns matching photos in batches without a link',async()=>{
   const f=await directFixture({album:true})
   assert.match([...f.sent.values()][0],/matching photos here automatically/)
   for(let i=0;i<3;i++)await f.call('upload',{consent:true,jpeg:f.jpeg.toString('base64')})
@@ -939,15 +957,17 @@ test('a chat release delivers all approved photos in batches without a link',asy
   await f.consumer.processMessage(f.photo())
   const receipt=[...f.sent.values()].at(-1)
   assert.match(receipt, /^Selfie received.*\n\nAllow about 1 minute.*organiser/)
-  assert.match(receipt, /\n\n.*send your photos here automatically/)
+  assert.match(receipt, /\n\n.*send your photos here automatically.*no matches/)
   assert.doesNotMatch(receipt, /https?:/)
   await f.send('HELP')
   assert.doesNotMatch([...f.sent.values()].at(-1), /1 minute/)
-  const {requests,photos}=await f.call('view')
-  assert.equal(photos.length,4)
-  await f.call('approve',{id:requests[0].id,photos,verified:true})
+  const result=await matchChat(f,true)
+  assert.equal(result.photos.length,4)
+  await f.call('albumResult',result)
+  await assert.rejects(f.call('albumResult',result))
+  assert.deepEqual((await f.call('view')).requests,[])
   const reply=[...f.sent.values()].at(-1)
-  assert.match(reply,/The host approved 4 photos/)
+  assert.match(reply,/FindMe matched 4 photos/)
   assert.match(reply,/\n\nReply MORE 2/)
   assert.doesNotMatch(reply,/https?:/)
   assert.equal(new Set(f.direct.map(m=>m.url)).size,3)
@@ -966,6 +986,28 @@ test('a chat release delivers all approved photos in batches without a link',asy
   await f.send('MORE 2')
   assert.equal(f.direct.length,4)
   assert.match([...f.sent.values()].at(-1),/expired/)
+})
+
+test('a JOIN-only chat gets exactly one no-match reply, and STOP or DELETE blocks results in flight',async()=>{
+  for(const command of [null,'STOP','DELETE']){
+    const f=await directFixture()
+    await f.send('I AGREE Jo Smith')
+    await f.consumer.processMessage(f.photo())
+    const result=await matchChat(f,!!command)
+    const before=f.sent.size
+    if(command){
+      await f.send(command)
+      await assert.rejects(f.call('albumResult',result))
+      assert.equal(f.sent.size,before)
+    }else{
+      assert.deepEqual(result.photos,[])
+      await f.call('albumResult',result)
+      await assert.rejects(f.call('albumResult',result))
+      assert.equal(f.sent.size,before+1)
+      assert.match([...f.sent.values()].at(-1),/^No matches found/)
+    }
+    assert.equal(f.direct.length,0)
+  }
 })
 
 test('a first name alone and a photo dated before confirmation cannot authorise a download',async()=>{

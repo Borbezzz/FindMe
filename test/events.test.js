@@ -322,22 +322,32 @@ test('full album searches return ranked photos or an explicit empty result witho
   library.clear()
 })
 
-test('private invites cannot opt into album results and withdrawn searches cannot finish',async()=>{
-  const {call}=fixture()
-  const host=await call({...create,sharedAlbum:true})
+test('request-only links receive automatic results without full album access, and withdrawal cancels matching',async()=>{
+  const {call,files}=fixture()
+  const host=await call(create)
   const keys=await createHostKeys(host)
   const invite=await call({...host,action:'invite',keys})
-  const shared=await call({...host,action:'invite',album:true})
-  const body={action:'request',albumSearch:true,consent:true,label:'Guest',search:await seal(host.event,keys.pub,[query])}
-  const privateGuest=await call({...invite,...body})
-  const albumGuest=await call({...shared,...body})
-  const {requests:[manual,auto]}=await call({...host,action:'view'})
-  assert.equal(manual.albumSearch,undefined)
-  assert.equal((await call({...privateGuest,action:'view'})).albumSearch,undefined)
-  const finish=id=>call({...host,action:'albumResult',id,scanned:[],photos:[]})
-  await assert.rejects(finish(manual.id))
-  await call({...albumGuest,action:'withdraw'})
-  await assert.rejects(finish(auto.id))
+  const {randomId,sealIndex}=await import('../web/photo-index.js')
+  const ids=[randomId(),randomId()]
+  for(const id of ids)await call({...host,...upload,id,index:await sealIndex(host,id,id===ids[0]?[query]:[])})
+  const submit=async()=>call({...invite,action:'request',consent:true,search:await seal(host.event,keys.pub,[query])})
+  const guest=await submit(),withdrawn=await submit()
+  // The first guest submitted before the upgrade and still has the waiting page open.
+  const info=files.get(host.event+'/info'),record=JSON.parse(info.data)
+  delete record.requests[0].albumSearch
+  info.data=Buffer.from(JSON.stringify(record))
+  const {requests:[first,second]}=await call({...host,action:'view'})
+  assert.equal(first.albumSearch,true)
+  assert.equal(second.albumSearch,true)
+  assert.equal((await call({...guest,action:'view'})).albumSearch,true)
+  assert.deepEqual((await call({...invite,action:'view'})).photos,[])
+  const finish=id=>call({...host,action:'albumResult',id,scanned:ids,photos:[ids[0]]})
+  await call({...withdrawn,action:'withdraw'})
+  await assert.rejects(finish(second.id))
+  await finish(first.id)
+  assert.deepEqual((await call({...guest,action:'view'})).photos,[ids[0]])
+  await assert.rejects(call({...guest,action:'photo',id:ids[1]}))
+  await assert.rejects(call({...invite,action:'photo',id:ids[0]}))
 })
 
 test('older albums need sharing consent and a single-photo test cannot publish a full album',async()=>{

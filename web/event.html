@@ -68,8 +68,9 @@
   <div class="row"><span id="indexStage"></span><span id="indexCount"></span></div>
   <progress id="indexBar" aria-labelledby="indexStage" aria-describedby="indexCount" value="0" max="1"></progress>
 </div>
-<div id="queue"><div class="row"><h2>Guest requests</h2><button class="text" id="refresh">Refresh</button></div>
-<small id="progress" role="status"></small><div id="requests"></div></div>
+<div id="queue"><div class="row"><h2>Automatic matching</h2><button class="text" id="refresh">Refresh</button></div>
+<small id="progress" role="status"></small>
+<details id="pastRequests" hidden><summary>Earlier requests</summary><div id="requests"></div></details></div>
 <details id="settings"><summary>Event settings</summary>
 <p>Revoking links removes guest requests and disables all previous links. Your organiser link still works.</p>
 <p><a class="upRight" href="/accuracy.html" target="_blank" rel="noopener">Check match accuracy locally</a></p>
@@ -104,7 +105,6 @@
 </section>
 <section id="capture" hidden>
 <form id="request" hidden>
-<label>Name the host will recognise<input id="label" required maxlength="60" autocomplete="given-name"></label>
 <label class="pick"><input type="file" id="face" required accept="image/jpeg,image/png,image/webp"><img class="selfieThumb" id="faceThumb" alt="" hidden><b id="faceName">Add your selfie</b><strong>+</strong></label>
 <p>Choose a clear photo with only your face. Your selfie stays on this device.</p>
 <div id="second" hidden>
@@ -117,25 +117,24 @@
   <span id="permissionText"><label for="permission">I agree to the</label> <a href="/terms.html#guests" target="_blank" rel="noopener noreferrer">Terms</a></span>
 </div>
 <button type="button" class="text" hidden id="clearFace">Remove all selfies</button>
-<p id="searchNote">Your organiser can match your selfie for up to one hour. Approval or withdrawal ends access and requests deletion of the measurements.</p>
-<button class="cta" id="submitSearch">Request my photos <span>→</span></button>
+<p id="searchNote">The organiser’s browser compares encrypted face measurements automatically. It must stay open during the search.</p>
+<button class="cta" id="submitSearch">Find my photos <span>→</span></button>
 </form>
 </section>
 </div>
 <section id="guest" hidden>
-<p id="guestNote">Save this private address to check back. Anyone with the link can see your approved photos.</p>
+<p id="guestNote">Anyone with this private link can see your results.</p>
 <button class="secondary" id="check">Check for photos</button>
 <button class="text" id="withdraw">Withdraw request</button>
 </section>
 <p role="status" id="status"></p>
 </section>
 <section id="panel" hidden>
-<div class="row"><h2 id="heading">Review photos</h2><span id="count"></span></div>
+<div class="row"><h2 id="heading">Photos</h2><span id="count"></span></div>
 <div id="guestPreview" hidden><div><p id="person"></p><p id="matchNote" role="status"></p><button id="suggest" class="text">Refresh matches</button> <button id="dismiss" class="text">Remove request</button></div></div>
 <div id="grid" class="grid"></div>
 <button hidden id="download" class="cta">Download all ↓</button>
 <section id="review" hidden>
-<p>Check each photo and verify the guest in person before sharing.</p>
 <button id="clear" class="secondary">Clear selection</button><button id="remove" class="secondary" disabled>Remove selected photos</button>
 <button id="share" class="cta upRight" disabled>Share selection</button>
 </section>
