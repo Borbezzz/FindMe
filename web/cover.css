@@ -12,7 +12,7 @@ header,main,footer{position:relative;pointer-events:none}
 a,button{pointer-events:auto}
 .actions,footer,#motion,.wave{display:flex;align-items:center}
 main{padding:10vh 0 5vh}
-h1{font-size:min(9.7vw,195px);line-height:.96;white-space:nowrap}
+h1{font-size:min(8.8vw,195px);line-height:.96;white-space:nowrap}
 #words{display:inline-grid;white-space:pre;vertical-align:baseline}
 .phrase{grid-area:1/1}
 .phrase>span{display:inline-block}
@@ -37,7 +37,7 @@ footer{justify-content:flex-end;min-height:32px}
 @media(max-width:360px){.actions{font-size:14px;gap:12px}.actions .cta{padding:13px 15px;gap:10px}}
 @media(max-height:520px) and (orientation:landscape){
   body{padding-block:16px}
-  h1{font-size:min(9.5vw,21vh)}
+  h1{font-size:min(8.8vw,21vh)}
   main{padding-block:38px 20px}
   main p{margin:6px 0 20px}
 }

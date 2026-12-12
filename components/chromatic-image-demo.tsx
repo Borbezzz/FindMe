@@ -13,7 +13,7 @@ const alt = 'A lone tree rushes past a blue loch in the Scottish Highlands.'
 
 function Landscape() {
   const [phase, setPhase] = useState(0)
-  // Keep the lens and the two captions on one clock, including after a pause.
+  // Advance the caption on each half-turn, even as the camera loops.
   const cycle = useMotionValue(0)
   const previous = useRef(0)
   useAnimationFrame(time => {
@@ -21,8 +21,9 @@ function Landscape() {
     if (elapsed < 1000 / 30 - 1) return
     previous.current = time
     if (document.hidden || document.querySelector('dialog[open]')) return
-    const next = (cycle.get() + Math.min(elapsed, 250) / 5000) % 2
-    if (Math.floor(next) !== phase) setPhase(Math.floor(next))
+    const position = cycle.get()
+    const next = (position + Math.min(elapsed, 250) / 5000) % 2
+    if (Math.floor(next) !== Math.floor(position)) setPhase(current => current + 1)
     cycle.set(next)
   })
   return <>
