@@ -29,7 +29,7 @@ function saveFile(href,name){
 function action(id,fn,ev='onclick'){
   el(id)[ev]=async e=>{
     if(ev==='onsubmit')e.preventDefault()
-    if(busy)return
+    if(busy)return tell('Wait for the current action to finish.')
     busy=true
     el('links').hidden=true
     tell('')
@@ -67,10 +67,13 @@ async function view(){
   el('title').textContent=event.name
   el('description').textContent={
     invite:'Request your photos from the host.',
-    guest:event.photos.length?'Your host has shared these photos.':event.until?'Your selection is no longer available.':'Waiting for the host to review your request.',
+    guest:event.photos.length?'Your host has shared these photos.':event.until?'Your selection is no longer available.':'Waiting for host review. This page checks for photos every 15 seconds for 10 minutes.',
     host:'Your private host page',upload:'Send photos to the host. This link only accepts uploads.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
   if(event.role==='invite'){reveal('request');return}
-  if(event.role==='guest')reveal('guest')
+  if(event.role==='guest'){
+    reveal('guest')
+    if(!event.photos.length&&!event.until)watchRequest()
+  }
   if(host){
     renderRequests(event.requests)
     reveal('host','danger','review')
@@ -78,6 +81,7 @@ async function view(){
   }
   if(host||event.role==='upload')reveal('add')
   if(event.role==='upload')return
+  tell(event.photos.length?'Loading photos…':'')
   reveal('panel')
   el('expiry').textContent='Access ends '+new Date(event.until||event.expires).toLocaleString()+'.'
   el('heading').textContent=host?'Review photos':'Your photos'
@@ -86,11 +90,12 @@ async function view(){
   for(const image of images.values())URL.revokeObjectURL(image.url)
   images.clear()
   resetSelection()
-  el('download').hidden=host||!event.photos.length
+  el('download').hidden=true
   if(!event.photos.length)el('grid').textContent='No photos yet.'
   for(const id of event.photos){
     const tile=document.createElement(host?'button':'a')
-    const url=URL.createObjectURL(await api('photo',{id}))
+    const blob=await api('photo',{id})
+    const url=URL.createObjectURL(blob)
     const img=new Image()
     img.alt='Photo '+(images.size+1)
     img.src=url
@@ -102,10 +107,12 @@ async function view(){
       el('links').hidden=true
     }
     else{tile.href=url;tile.download='FindMe-'+(images.size+1)+'.jpg'}
-    images.set(id,{tile,url})
+    images.set(id,{tile,url,blob})
     el('grid').append(tile)
   }
+  tell('')
   if(host)update()
+  el('download').hidden=host||!event.photos.length
   if(event.role==='guest')el('panel').hidden=!event.photos.length
 }
 action('create',async e=>{
@@ -206,7 +213,7 @@ function renderRequests(items){
     b.append(detail)
     list.append(b)
     b.onclick=async()=>{
-      if(busy)return
+      if(busy)return tell('Finish loading photos first.')
       busy=true
       resetSelection()
       tell('')
@@ -260,6 +267,28 @@ action('request',async()=>{
   }
   enter(await api('request',{label:el('label').value,jpeg,consent:el('permission').checked}))
 },'onsubmit')
+function watchRequest(){
+  const until=Date.now()+10*60*1000
+  const timer=setInterval(async()=>{
+    if(document.hidden||busy)return
+    if(Date.now()>until){
+      clearInterval(timer)
+      tell('Use Check for photos to refresh your request.')
+      return
+    }
+    busy=true
+    try{
+      const data=await api('view')
+      if(data.photos.length || data.until){
+        clearInterval(timer)
+        location.reload()
+      }
+    }catch(err){
+      clearInterval(timer)
+      tell(err.message)
+    }finally{busy=false}
+  },15000)
+}
 action('check',()=>location.reload())
 action('withdraw',async()=>{
   if(!confirm('Delete your request and revoke your photo access?'))return
@@ -270,8 +299,7 @@ action('download',async()=>{
   tell('Preparing your photos…')
   const entries={}
   let i=0
-  for(const {url} of images.values()){
-    const file=await fetch(url)
+  for(const {blob:file} of images.values()){
     entries['FindMe-'+(++i)+'.jpg']=new Uint8Array(await file.arrayBuffer())
   }
   const zip=URL.createObjectURL(new Blob([zipSync(entries,{level:0})],{type:'application/zip'}))

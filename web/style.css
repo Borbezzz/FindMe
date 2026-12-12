@@ -127,3 +127,8 @@ h1{margin-bottom:10px}
 .event #clearFace{margin:0 0 10px}
 .event #requests{padding-bottom:0}
 .event .intro,.event #panel{min-width:0}
+#preview video{max-width:83vw;max-height:68vh;display:block;margin-bottom:12px;background:#111}
+#times{display:flex;max-width:83vw;gap:8px;flex-wrap:wrap;margin:12px 0}
+#times button,.timestamp{padding:5px 10px;background:var(--ink);color:white;border-radius:4px;font-size:14px}
+.grid button{position:relative;overflow-wrap:anywhere}
+.timestamp{position:absolute;left:8px;bottom:8px}

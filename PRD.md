@@ -8,8 +8,8 @@
 
 ## Current pilot
 
-- [On-device finder](https://findme-shipmas.vercel.app/) supports folder selection, progressive results and early stopping. No local photo upload is required.
-- [Host page](https://findme-shipmas.vercel.app/event.html) uses a host code. It supports contribution links, host review, local selfie suggestions, expiring galleries and revocation.
+- [On-device finder](https://findme-shipmas.vercel.app/) supports folder selection, progressive results, short video timestamps and early stopping. No local photo upload is required.
+- [Host page](https://findme-shipmas.vercel.app/event.html) uses a host code. It supports upload links, QR invitations, optional selfie requests, manual review, approval, ZIP downloads, withdrawal and revocation.
 - Messaging and sandbox work remain with B. No external service should receive selfies until consent, access and retention checks pass.
 
 ## Who needs this

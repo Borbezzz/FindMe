@@ -1,6 +1,6 @@
 # FindMe
 
-Find photos of yourself in a small event album. Select a folder or up to 500 JPG, PNG or WebP images (40 MB each), add a selfie, confirm consent and choose **Find my photos**. Open a match to download it.
+Open [FindMe](https://findme-shipmas.vercel.app). Choose **Find my photos** to scan an album on this device. Use **I have an invite** to open a host’s private link. See the [cover image and original prompt](docs/cover.md).
 
 ## Local development
 
@@ -8,7 +8,9 @@ Use Node 22+ and Python 3. Run `npm ci`, `npm test` and `npm run dev`. Open http
 
 ## Scope
 
-The MVP runs on one device. The browser downloads the models from the same origin, detects faces and compares descriptors in memory. It processes no video. Similarity can be wrong and does not prove identity. Use only photos of consenting adults. Start over clears the page state. No shared photo storage, Linq or Luxor connection ships in this build.
+The local finder accepts up to 500 images and short videos, each up to 40 MB. Use JPG, PNG, WebP or a browser-playable MP4, MOV or WebM clip of up to 60 seconds. It samples every two seconds and groups neighbouring matches. Tap a timestamp to play the original from that point. Brief appearances can be missed.
+
+The finder compares faces in browser memory. It does not upload files. Use only media of consenting adults. A face match can be wrong and cannot prove identity. Start over clears page selections. Hosted events use separate private storage. Linq and Luxor are not connected.
 
 Built with Codex. Face detection, landmarks and embeddings use [@vladmandic/face-api](https://github.com/vladmandic/face-api) and its bundled models. The build copies its MIT licence to /face-api-LICENSE.txt.
 
@@ -16,6 +18,8 @@ See the [product requirements and A/B ownership](PRD.md).
 
 ## Private event pilot
 
-Open [Host event](https://findme-shipmas.vercel.app/event.html). Only hosts need the host code. Keep the generated host address private. Give contributors the upload link. Use Refresh photos to load new contributions. Select photos manually or suggest matches from a guest selfie with permission. Check every selection. A gallery link works for anyone holding it for up to an hour. Revoke shared links invalidates all guest and upload links. Delete event removes access and requests deletion of its photos.
+Open [Host event](https://findme-shipmas.vercel.app/event.html). Only hosts need the host code. Keep the generated host address private. Give contributors the upload link. Use Refresh to load new contributions. Select photos manually or suggest matches from a guest selfie with permission. Check every selection. A gallery link works for anyone holding it for up to an hour. Revoke shared links invalidates all guest and upload links. Delete event removes access and requests deletion of its photos.
+
+Guests can scan a separate QR code from **Invite guests**. They enter their name and optionally consent to sending one selfie. They keep the private request address. The host selects a request, reviews suggested or manually selected photos, verifies the guest and approves the selection. The guest checks for photos and can download them individually or as a ZIP. Approval or withdrawal requests deletion of the selfie. A host can remove a request or delete specific photos.
 
 The local static server supports the on-device finder. The hosted pilot requires a Vercel Node function, a private Blob store, and a strong production secret named `FINDME_HOST_CODE`. Never expose credentials through client-side variables. The host page uses browser JPEG conversion, up to 1800 px, with a 3 MB transport cap. The event limit is 30 photos. Access expires after 24 hours. Blob TTL cleanup runs later and can take more than 24 hours after the last write. Use approved test media until the privacy review and retrieval gates in PRD.md are complete.

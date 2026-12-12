@@ -35,6 +35,9 @@ export async function faces(url,preview){
   c.getContext('2d').drawImage(img,0,0,c.width,c.height)
   img.removeAttribute("src")
   preview?.(c)
+  return canvasFaces(c)
+}
+export async function canvasFaces(c){
   const api=window.faceapi
   const results=await api.detectAllFaces(c,new api.SsdMobilenetv1Options({minConfidence:.48,maxResults:30})).withFaceLandmarks().withFaceDescriptors()
   return results.map(r=>r.descriptor)

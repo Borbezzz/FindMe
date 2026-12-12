@@ -14,11 +14,11 @@
 <section class="intro">
 <div class="label"><i></i> Event photo finder</div>
 <h1>Find <em>yourself.</em></h1>
-<p class="lead">Pick an album and add one selfie. Find the shots you’re in without scrolling through the rest.</p>
+<p class="lead">Pick an album and add one selfie. Open matching photos or jump to the moments you appear in a clip.</p>
 <div class="inputs">
-<label class="pick" id="albumLabel"><input type="file" id="album" multiple accept="image/jpeg,image/png,image/webp">
+<label class="pick" id="albumLabel"><input type="file" id="album" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime">
 <span class="icon"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="16" height="15" rx="3"/><circle cx="10" cy="9" r="1.2"/><path d="m6 16 4-4 3 3 4-5 4 5M2 8v10q0 4 4 4h11"/></svg></span>
-<span><b id="albumTitle">Add event photos</b><small id="albumDetail">Up to 500 JPG, PNG or WebP files</small></span><strong>+</strong></label>
+<span><b id="albumTitle">Add photos or short videos</b><small id="albumDetail">Up to 500 files · 40 MB each · 60s per video</small></span><strong>+</strong></label>
 <label class="folder"><input type="file" id="folder" multiple webkitdirectory>Choose a whole folder ↗</label>
 <label class="pick"><input id="selfie" type="file" accept="image/jpeg,image/png,image/webp">
 <span class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0M2 7V3h5M17 3h5v4M2 16v5h3M22 16v5h-3"/></svg><img id="avatar" alt="" hidden></span>
@@ -35,6 +35,6 @@
 <div class="row bottom"><span id="caption"></span><span id="note"></span></div>
 </section>
 </main>
-<dialog id="info"><h2>Your photos stay here.</h2><p>FindMe compares faces in this browser. It downloads the model, then processes each photo on your device. We don’t upload your album or selfie.</p><p>Use only photos of adults who agreed to face matching. A match can be wrong. Check the results yourself.</p><p>Start over to clear this page’s selections. Files you save to your device remain there.</p><form method="dialog"><button class="cta">Got it</button></form></dialog>
-<dialog id="preview"><img alt="Selected photograph"><div class="row"><a download>Download original ↓</a><form method="dialog"><button>Close ×</button></form></div></dialog>
+<dialog id="info"><h2>Your photos stay here.</h2><p>FindMe compares faces in this browser. It downloads the model, then processes each photo and samples videos every two seconds on your device. We don’t upload your album or selfie.</p><p>Use only media of adults who agreed to face matching. A match can be wrong. Check the results yourself.</p><p>Start over to clear this page’s selections. Files you save to your device remain there.</p><form method="dialog"><button class="cta">Got it</button></form></dialog>
+<dialog id="preview"><img alt="Selected photograph"><video hidden controls playsinline></video><div id="times" hidden></div><div class="row"><a download>Download original ↓</a><form method="dialog"><button>Close ×</button></form></div></dialog>
 </body></html>
