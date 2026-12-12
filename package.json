@@ -1,0 +1,23 @@
+{
+  "name": "findme",
+  "version": "1.0.0",
+  "description": "Private event photo search in your browser",
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.mjs",
+    "dev": "npm run build && python3 -m http.server 4173 --bind 127.0.0.1 --directory dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Borbezzz/FindMe.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Borbezzz/FindMe/issues"
+  },
+  "homepage": "https://github.com/Borbezzz/FindMe#readme",
+  "dependencies": {
+    "@vladmandic/face-api": "1.7.15"
+  },
+  "private": true
+}

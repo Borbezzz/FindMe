@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FindMe • Your event photos</title>
+<meta name="description" content="Find the photos you appear in with a single selfie. Try a sample event or use your own photos on this device.">
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header><a class="brand" href="/"><img alt="" src="/mark.svg">FindMe</a>
+<div class="tools"><button id="privacy"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>On this device</button><button id="reset">Start over ↺</button></div></header>
+<main>
+<section class="intro">
+<div class="label"><i></i> Event photo finder</div>
+<h1>Find <em>yourself.</em></h1>
+<p class="lead">Pick an album and add one selfie. Find the shots you’re in without scrolling through the rest.</p>
+<div class="inputs">
+<label class="pick" id="albumLabel"><input type="file" id="album" multiple accept="image/jpeg,image/png,image/webp">
+<span class="icon"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="16" height="15" rx="3"/><circle cx="10" cy="9" r="1.2"/><path d="m6 16 4-4 3 3 4-5 4 5M2 8v10q0 4 4 4h11"/></svg></span>
+<span><b id="albumTitle">Add event photos</b><small id="albumDetail">Up to 30 JPG, PNG or WebP files</small></span><strong>+</strong></label>
+<label class="pick"><input id="selfie" type="file" accept="image/jpeg,image/png,image/webp">
+<span class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0M2 7V3h5M17 3h5v4M2 16v5h3M22 16v5h-3"/></svg><img id="avatar" alt="" hidden></span>
+<span><b id="selfieTitle">Add your selfie</b><small>One clear, front-facing photo</small></span><strong>+</strong></label>
+</div>
+<label class="consent"><input id="consent" type="checkbox">Everyone pictured agrees to face matching on this device.</label>
+<button id="search" class="cta">Find my photos <span>↗</span></button>
+<button class="link" id="demo">Try a sample event →</button>
+<p id="status" role="status" aria-live="polite"></p>
+</section>
+<section id="panel">
+<div class="row"><h2 id="panelTitle">Sample event</h2><span id="count">04 / 04</span></div>
+<div id="grid" class="grid sample">
+<div></div><div></div><div></div><div></div>
+</div>
+<div class="row bottom"><span id="caption">Studio night · Fictional guests</span><span id="note">01 — 04</span></div>
+</section>
+</main>
+<dialog id="info"><h2>Your photos stay here.</h2><p>FindMe compares faces in this browser. It downloads the model, then processes each photo on your device. We don’t upload your album or selfie.</p><p>Use only photos of adults who agreed to face matching. A match can be wrong. Check the results yourself.</p><p>Start over to clear this page’s selections. Files you save to your device remain there.</p><form method="dialog"><button class="cta">Got it</button></form></dialog>
+<dialog id="preview"><img alt="Selected photograph"><div class="row"><a download>Download original ↓</a><form method="dialog"><button>Close ×</button></form></div></dialog>
+</body></html>

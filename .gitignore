@@ -1,0 +1,8 @@
+.DS_Store
+.codex/
+AGENTS.md
+.env*
+.vercel/
+node_modules/
+dist/
+test-results/
