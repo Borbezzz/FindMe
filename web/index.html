@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FindMe • Your event photos</title>
-<meta name="description" content="Find the photos you appear in with a single selfie. Try a sample event or use your own photos on this device.">
+<meta name="description" content="Find the photos you appear in with a single selfie. Search your own photos on this device.">
 <link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
 </head>
@@ -26,16 +26,13 @@
 </div>
 <label class="consent"><input id="consent" type="checkbox">Everyone pictured agrees to face matching on this device.</label>
 <button id="search" class="cta">Find my photos <span>↗</span></button>
-<button class="link" id="demo">Try a sample event →</button>
 <div id="working" hidden><progress max="1" value="0"></progress><button id="stop">Stop scan</button></div>
 <p id="status" role="status" aria-live="polite"></p>
 </section>
-<section id="panel">
-<div class="row"><h2 id="panelTitle">Sample event</h2><span id="count">04 / 04</span></div>
-<div id="grid" class="grid sample">
-<div></div><div></div><div></div><div></div>
-</div>
-<div class="row bottom"><span id="caption">Studio night · Fictional guests</span><span id="note">01 — 04</span></div>
+<section id="panel" hidden>
+<div class="row"><h2 id="panelTitle">Event photos</h2><span id="count"></span></div>
+<div id="grid" class="grid"></div>
+<div class="row bottom"><span id="caption"></span><span id="note"></span></div>
 </section>
 </main>
 <dialog id="info"><h2>Your photos stay here.</h2><p>FindMe compares faces in this browser. It downloads the model, then processes each photo on your device. We don’t upload your album or selfie.</p><p>Use only photos of adults who agreed to face matching. A match can be wrong. Check the results yourself.</p><p>Start over to clear this page’s selections. Files you save to your device remain there.</p><form method="dialog"><button class="cta">Got it</button></form></dialog>

@@ -16,6 +16,8 @@ header{height:87px;border-bottom:1px solid var(--line)}
 .tools svg{width:17px}
 #privacy{color:var(--muted)}
 main{display:grid;grid-template-columns: .96fr 1.04fr;align-items:center;gap:8%;padding:clamp(40px,7vh,100px) 2%}
+body:not(.event) main:has(#panel[hidden]){display:block;max-width:560px;margin:auto}
+body:not(.event) main:has(#panel[hidden]) .lead{max-width:none}
 .label,#count,#note{font:12px ui-monospace,monospace;letter-spacing:1.3px;text-transform:uppercase}
 .label{gap:9px}
 i{background:var(--red);width:8px;height:8px;border-radius:50%}
@@ -36,7 +38,6 @@ strong{margin-left:auto;font-size:24px;font-weight:400}
 .cta{background:var(--ink);border-radius:40px;padding:0 24px;color:white;width:100%;height:56px;font-size:17px;font-weight:550}
 .cta:hover{background:#383934;text-decoration:none}
 .cta span{font-size:23px}
-.link{display:block;margin:19px auto 0;font-weight:550;font-size:15px}
 #status{font-size:15px;color:#a32b17;line-height:1.4;margin-bottom:0}
 #status:empty{display:none}
 #panel{padding:20px;background:#fffefa;border:1px solid var(--line);border-radius:22px;box-shadow:0 12px 35px #4a38130a;min-width:0}
@@ -44,10 +45,6 @@ h2{margin:0;font-size:21px;letter-spacing:-.9px;font-weight:600}
 .row{gap:10px;margin:0 2px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:18px 0;max-height:min(50vw,620px);overflow:auto;border-radius:10px}
 .grid>*{background:#eeece6;aspect-ratio:1;overflow:hidden;border-radius:6px}
-.grid.sample div{background:url(/sample.png) 0 0/200% 200%}
-.grid.sample div:nth-child(2){background-position:100% 0}
-.grid.sample div:nth-child(3){background-position:0 100%}
-.grid.sample div:nth-child(4){background-position:100% 100%}
 .grid img{width:100%;height:100%;object-fit:cover;display:block}
 .grid button:hover img{opacity:.85}
 .bottom{font-size:14px;color:var(--muted)}

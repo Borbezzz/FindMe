@@ -4,7 +4,7 @@
 
 **Decision** — Choose Linq for the main challenge. Use Shelled AI during development and Luxor for real processing jobs. These are targets. Only claim integrations after the proof below exists.
 
-**Starting point** — [First release](https://github.com/Borbezzz/FindMe/commit/cb30b2ff04cae9dc33ebaa3db8b1d26ac2ed2707) works in one browser. It has a synthetic sample, consent check, album selection, local face matching, preview and download. It has no shared storage or messaging. Keep the sample available without login or sponsor credentials.
+**Starting point** — [First release](https://github.com/Borbezzz/FindMe/commit/cb30b2ff04cae9dc33ebaa3db8b1d26ac2ed2707) works in one browser. It has a consent check, album selection, local face matching, preview and download. It has no shared storage or messaging. Keep the finder available without login or sponsor credentials.
 
 ## Current pilot
 
@@ -21,11 +21,11 @@
 | Guest in a photo | Find their own appearances, including late uploads | Sends one selfie after joining and gets a private set of likely matches |
 | Guest declining recognition | Get pictures without providing a face sample | Can ask the host for manual sharing |
 
-Start with a small, closed event of consenting adults. Use fictional faces for the public demonstration. Keep editing, reels, face search across events, naming strangers, public album browsing and commerce outside scope.
+Start with a small, closed event of consenting adults. Keep the public finder empty until a guest selects photos. Keep editing, reels, face search across events, naming strangers, public album browsing and commerce outside scope.
 
 ## Release sequence
 
-1. **Local proof** — Show the synthetic selfie and three event photos. Find the stage and group shots. Exclude the DJ. Replace all four with consenting test images. Clear everything with Start over.
+1. **Local proof** — Choose an approved album and selfie. Confirm only expected photos appear. Clear everything with Start over.
 2. **Host and contributors** — A creates a closed event, private storage and separate upload invitations. An invite can contribute without seeing other uploads. The host reviews the album and selects photos to share. A time-limited gallery opens on another device.
 3. **One Text Away** — B receives an event invitation and selfie through Linq. A verifies the invitation. B finds candidates with Luxor. The host approves the delivery. The guest receives only their approved matches.
 4. **Late photos** — Process new uploads once. Send only new approved matches to subscribed guests. A guest can stop updates or delete their search.
@@ -37,7 +37,7 @@ Each side owns 10 estimated effort points. These estimates guide ownership, not 
 
 | A · @Borbezzz | Points | B · @Syanhlu | Points |
 |---|---:|---|---:|
-| Local matcher, sample and accessible web flow | 2 | Linq number, verified inbound requests, deduplication | 2 |
+| Local matcher and accessible web flow | 2 | Linq number, verified inbound requests, deduplication | 2 |
 | Event creation, private access and upload invitations | 2 | Chat state, consent, selfie and fallback handling | 2 |
 | Private media, contributor intake and deletion | 2 | Luxor job, face comparison and candidate ranking | 3 |
 | Host review, selected gallery, expiry and download | 2 | Private replies, late arrivals, STOP and DELETE | 2 |
@@ -87,7 +87,7 @@ Use stable delivery IDs to deduplicate retries. Validate provider signatures aga
 
 | Scenario | Passing result |
 |---|---|
-| Public sample on phone and desktop | No login. Two expected results and no DJ. Open and save either image |
+| Public finder on phone and desktop | No login or preloaded photos. Choose an album, open a result and save it |
 | Personal photo mode | No processing without consent. No requests carrying image bytes. Reset clears selections |
 | Bad input or offline model load | Actionable error, no stale matches, controls recover |
 | Contributor and guest permissions | Contributors cannot list the album. A gallery cannot read an unselected photo or another event |
