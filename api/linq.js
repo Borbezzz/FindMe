@@ -1,6 +1,6 @@
 import {decodeKey, parseInbound, readRawBody, verifyWebhook, WebhookError} from '../lib/linq/webhook.js'
 import {enqueueMessage} from '../lib/linq/inbox.js'
-import {createDeploymentRuntime} from '../lib/linq/deployment.js'
+import {createDeploymentRuntime, testPhoneOnly} from '../lib/linq/deployment.js'
 
 import {digest} from '../lib/linq/store.js'
 import {command} from '../lib/linq/consumer.js'
@@ -32,7 +32,7 @@ export function createLinqHandler({env = process.env, now = Date.now, enqueue = 
       const message = parseInbound(raw, deliveryId, receivedAt)
       if (!message) return res.status(200).json({status: 'ignored'})
       const testSender = digest(inboxKey, 'sender', message.sender) === env.LINQ_TEST_SENDER_HASH
-      if (env.LINQ_MODE === 'sandbox' && !testSender) return res.status(200).json({status: 'ignored'})
+      if (testPhoneOnly(env) && !testSender) return res.status(200).json({status: 'ignored'})
       const status = await enqueue(message, inboxKey, receivedAt)
       // Await the durable consumer. A failure requests provider retry; a retry
       // resumes the same inbox/outbox with the same outgoing idempotency key.

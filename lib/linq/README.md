@@ -1,6 +1,6 @@
 # Linq private messaging
 
-The [Linq endpoint](../../api/linq.js) connects one private chat to a guest request through the [event service](../guest-bridge.js). The deployed sandbox accepts only the registered test phone.
+The [Linq endpoint](../../api/linq.js) connects one private chat to a guest request through the [event service](../guest-bridge.js). Guests can use their own numbers on the production site. [Linq requires each guest to message first](https://docs.linqapp.com/channel/imessage/error/codes/2xxx/2008/) in sandbox mode.
 
 ## Guest flow
 
@@ -30,7 +30,7 @@ FindMe skips downloads for unsolicited attachments and sends consent instruction
 
 ## Server wiring
 
-`api/linq.js` constructs `createDeploymentRuntime()` only when `LINQ_CONSUMER_ENABLED=true`. It connects `lib/guest-bridge.js` and `lib/event-store.js`. Production also requires the canonical FindMe origin. Sandbox mode allows only the configured test sender. Intake-only mode remains available for isolated synthetic webhook tests.
+`api/linq.js` constructs `createDeploymentRuntime()` only when `LINQ_CONSUMER_ENABLED=true`. It connects `lib/guest-bridge.js` and `lib/event-store.js`. Production also requires the canonical FindMe origin. Preview deployments accept only the configured test sender. The private single-photo test also checks its own sender before granting access. Intake-only mode remains available for isolated synthetic webhook tests.
 
 `api/event.js` passes the deployment callbacks to the event service:
 
@@ -54,8 +54,8 @@ All values are server-only. Keep the three keys independent and stable while rec
 | Variable | Required value |
 | --- | --- |
 | `VERCEL_ENV` | Vercel sets this automatically. Preview accepts sandbox mode only. |
-| `LINQ_MODE` | `sandbox` for the registered test phone, or `live` after a real line is provisioned |
-| `LINQ_TEST_SENDER_HASH` | Test phone in E.164 format hashed via the inbox key and the sender digest. Always excluded from the counter. |
+| `LINQ_MODE` | `sandbox` for inbound testing without user counts, or `live` for a provisioned line |
+| `LINQ_TEST_SENDER_HASH` | Required for previews. The sender digest of the test phone in E.164 format excludes that phone from live counts. |
 | `LINQ_NUMBER` | Provisioned line in E.164 format for the guest invite |
 | `MS_INGEST_KEY` | Only used for a successful live JOIN. Tests, retries and opt-outs are excluded. |
 | `LINQ_INGRESS_ENABLED` | Explicitly `true` |
@@ -75,6 +75,6 @@ Run `npm test` and `npm run build`. Tests cover the actual signed handler, crypt
 
 Before a closed preview pilot, confirm sponsor access and the actual UK number/device/protocol path. Test JOIN, consent, an unsolicited image, one authorised selfie, approval, photo delivery, late opt-in, STOP/DELETE and retries on real devices. Record only random references, counts, timing and coarse outcomes. A valid +44 number or mocked iMessage response is not evidence of successful UK texting. No UK delivery capability is verified here.
 
-See [worker/README.md](../../worker/README.md) for sandbox consent, configuration, model review and synthetic execution. The deployed app uses a separate [Luxor task](../shot-groups.js) to group similar shots. Linq receives sandbox messages at the production URL. Enabling public messaging requires a provisioned line and a matching subscription.
+See [worker/README.md](../../worker/README.md) for sandbox consent, configuration, model review and synthetic execution. The deployed app uses a separate [Luxor task](../shot-groups.js) to group similar shots. Linq sends inbound messages to the production URL. The sandbox can still limit delivery. Check the line and subscription in the Linq dashboard.
 
 References: [Linq webhooks](https://docs.linqapp.com/channel/imessage/guides/webhooks/), [Linq sends/idempotency](https://docs.linqapp.com/channel/imessage/guides/messaging/sending-messages), [Linq v3 schemas](https://docs.linqapp.com/channel/imessage/llms-full.txt), [Vercel Blob SDK](https://github.com/vercel/storage/tree/main/packages/blob). The pinned Blob SDK source was checked for conditional writes and uncached reads.

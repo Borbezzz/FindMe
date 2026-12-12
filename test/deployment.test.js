@@ -5,7 +5,7 @@ import handler from '../api/event.js'
 import {store} from '../lib/event-store.js'
 import {createDeploymentRuntime} from '../lib/linq/deployment.js'
 
-test('only an authorised host invite and its guest page offer the configured test number',async t=>{
+test('production guests can text the sandbox line, while previews require the test phone',async t=>{
   const files=new Map()
   t.mock.method(store,'read',async path=>files.get(path))
   t.mock.method(store,'write',async (path,data)=>files.set(path,{data:Buffer.from(data),tag:'1'}))
@@ -26,7 +26,15 @@ test('only an authorised host invite and its guest page offer the configured tes
   assert.equal(guest.sandbox,true)
   const view=await invoke({event:guest.event,secret:guest.secret,action:'view'})
   assert.equal(view.line,guest.line)
+  assert.equal(view.testPhoneOnly,false)
+  assert.equal((await invoke({...host,action:'view'})).testPhoneOnly,false)
   delete process.env.LINQ_TEST_SENDER_HASH
+  assert.equal((await invoke({...host,action:'invite'})).line,guest.line)
+  process.env.VERCEL_ENV='preview'
+  assert.equal((await invoke({...host,action:'invite'})).line,undefined)
+  process.env.LINQ_TEST_SENDER_HASH='1'.repeat(64)
+  assert.equal((await invoke({...host,action:'invite'})).testPhoneOnly,true)
+  process.env.LINQ_MODE='live'
   assert.equal((await invoke({...host,action:'invite'})).line,undefined)
 })
 

@@ -73,7 +73,7 @@ export function setupSharing({auth,api,link,displayLink}){
     shared=!!event.sharedAlbum
     el('albumLabel').textContent=privateTest?'Copy test invite':'Copy public link'
     el('copyPhone').disabled=!event.line
-    el('lineNote').textContent=event.line?event.line+(event.sandbox?' · Test phone only':' · iMessage or MMS'):
+    el('lineNote').textContent=event.line?event.line+(event.testPhoneOnly?' · Test phone only':' · iMessage or MMS'):
       'Texting unavailable. Guests can use the browser.'
   }
 }

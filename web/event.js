@@ -160,7 +160,7 @@ async function view(snapshot){
         el('description').textContent=''
         el('sms').textContent='Open Messages'
       }
-      el('sandboxNote').hidden=!event.sandbox
+      el('sandboxNote').hidden=!event.testPhoneOnly
       el('copyJoin').onclick=async()=>{
         try{
           await navigator.clipboard.writeText(join)

@@ -244,9 +244,34 @@ test('enabled consumer is required and consumer failure retries the durable deli
   assert.equal(count, 2)
 })
 
-test('a sandbox only accepts its test sender and never counts them, including after promotion', async () => {
+test('production sandbox accepts individual JOINs from different numbers without counting them',async()=>{
+  const settings={...env,VERCEL_ENV:'production',LINQ_MODE:'sandbox',LINQ_CONSUMER_ENABLED:'true',
+    LINQ_TEST_SENDER_HASH:createHmac('sha256',inboxKey).update('findme:sender:+12025550100').digest('hex')}
+  const storage=memoryStorage(),received=[],counts=[]
+  const handler=createLinqHandler({env:settings,now:()=>clock,
+    enqueue:(m,k,t)=>enqueueMessage(m,k,t,storage),
+    consumer:{async consume(id){received.push(id);return 'sent'}},
+    track:async sender=>counts.push(sender)})
+  const phones=['+12025550100','+12025550101','+447700900123']
+  for(const [index,phone] of phones.entries()){
+    const entry=fixture()
+    entry.event_id='join-'+index
+    entry.data.id='message-'+index
+    entry.data.chat.id='chat-'+index
+    entry.data.sender_handle.handle=phone
+    entry.data.parts[0].value='JOIN '+'1'.repeat(48)+'.'+'2'.repeat(48)
+    const raw=Buffer.from(JSON.stringify(entry))
+    const response=await invoke(handler,raw,{headers:headers(raw,entry.event_id)})
+    assert.deepEqual(response.body,{status:'queued'})
+  }
+  assert.deepEqual(received,['join-0','join-1','join-2'])
+  assert.deepEqual(counts,[])
+  assert.equal(storage.writes,3)
+})
+
+test('previews allow only the test phone and live counts exclude it', async () => {
   const hash = createHmac('sha256',inboxKey).update('findme:sender:guest@example.invalid').digest('hex')
-  const settings = {...env,LINQ_MODE:'sandbox',LINQ_CONSUMER_ENABLED:'true'}
+  const settings = {...env,VERCEL_ENV:'preview',LINQ_MODE:'sandbox',LINQ_CONSUMER_ENABLED:'true'}
   const join = fixture()
   join.data.parts[0].value = 'JOIN '+'1'.repeat(48)+'.'+'2'.repeat(48)
   const raw = Buffer.from(JSON.stringify(join))
@@ -258,6 +283,7 @@ test('a sandbox only accepts its test sender and never counts them, including af
   assert.equal(sends,0)
   settings.LINQ_TEST_SENDER_HASH=hash
   assert.equal((await invoke(handler,raw)).statusCode,200)
+  settings.VERCEL_ENV='production'
   settings.LINQ_MODE='live'
   await invoke(handler,raw)
   assert.equal(sends,2)

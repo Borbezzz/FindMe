@@ -12,7 +12,7 @@ The pilot uses Linq for messaging and Luxor for grouping similar shots. We used 
 
 - [On-device finder](https://findme-shipmas.vercel.app/finder.html) supports folder selection, progressive results, short video timestamps and early stopping. No local photo upload is required.
 - The [host page](https://findme-shipmas.vercel.app/event.html) accepts a name and optional cover. It issues a private organiser link for that event. Previously saved codes still work. Only the organiser can upload photos. Anyone with the new guest link can browse the whole album. Guests can use a selfie to request a personal selection.
-- Linq replies to the registered test phone in sandbox mode. The host browser matches guests against the saved index. Only the separate registered phone test can automatically release its single photo. Luxor receives image comparison scores only.
+- Guests start a private chat from their own phones. Linq replies in the same chat. The host browser matches guests against the saved index. Only the separate registered phone test can automatically release its single photo. Luxor receives image comparison scores only.
 
 ## Who needs this
 

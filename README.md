@@ -32,7 +32,7 @@ Guests can open the link directly or paste it into **Find my photos** on the hom
 
 *We used a sample event and the site's cover image to keep guest photos private.*
 
-**By message** · The Linq sandbox accepts one registered test phone. Use **Copy text message link** to share a direct route to Messages, or choose **Start by text** on the album page. Send the prepared `JOIN` message. It tells FindMe which event to search. If the draft is empty, use **Copy JOIN message**. Read the reply. If you agree, send `I AGREE Alex Smith` with your own first and last name in one text. Wait for FindMe to ask for a selfie. Only then send one JPEG or PNG by iMessage or MMS without a caption. SMS alone carries text.
+**By message** · Guests can start a private chat from their own phone. Linq requires the guest to message first. Use **Copy text message link** to share a direct route to Messages, or choose **Start by text** on the album page. Send the prepared `JOIN` message. It tells FindMe which event to search. If the draft is empty, use **Copy JOIN message**. Read the reply. If you agree, send `I AGREE Alex Smith` with your own first and last name in one text. Wait for FindMe to ask for a selfie. Only then send one JPEG or PNG by iMessage or MMS without a caption. SMS alone carries text.
 
 **In the browser** · Anyone with an invitation can choose **Use a selfie in this browser**. Enter a name the organiser knows, select one or two selfies and consent to matching. Leave the request open to see the results.
 

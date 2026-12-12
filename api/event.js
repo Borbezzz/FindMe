@@ -3,7 +3,7 @@ import {findGroups,groupingEnabled} from '../lib/shot-groups.js'
 import {store} from '../lib/event-store.js'
 import {BlobPreconditionFailedError} from '@vercel/blob'
 import {events,Problem} from '../lib/events.js'
-import {notifyApproved,revoke,messagingEnabled,deployedBridge} from '../lib/linq/deployment.js'
+import {notifyApproved,revoke,messagingEnabled,deployedBridge,testPhoneOnly} from '../lib/linq/deployment.js'
 
 // New hosts need only a name. Bound anonymous creation without retaining IPs.
 // The legacy creation code still works for private provisioning.
@@ -50,6 +50,7 @@ export default async function handler(req,res){
     if((req.body.action==='invite'||result.canText||result.role==='host') && messagingEnabled(process.env) && /^\+[1-9]\d{6,14}$/.test(process.env.LINQ_NUMBER)){
       result.line=process.env.LINQ_NUMBER
       result.sandbox=process.env.LINQ_MODE==='sandbox'
+      result.testPhoneOnly=testPhoneOnly(process.env)||!!(result.testOnly||result.phoneOnly)
     }
     if(Buffer.isBuffer(result)){
       res.setHeader('Content-Type','image/jpeg')
