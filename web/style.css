@@ -145,3 +145,48 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 
 .shotGroup{position:absolute;top:8px;left:8px;padding:4px 9px;border-radius:12px;background:#06162cef;color:white;font-size:12px}
 #groupNote{font-size:14px;color:var(--soft);margin:8px 0 12px}
+
+/* Organiser controls */
+.switcher,.hostActions{display:flex;align-items:center;gap:10px;margin:0 0 22px}
+.switcher{border:1px solid var(--line);border-radius:28px;padding:4px;background:#05152c55}
+.switcher button{flex:1;justify-content:center;border-radius:24px;padding:12px 4px;font-size:15px}
+.switcher [aria-pressed=true]{background:var(--paper);color:var(--ink)}
+.hostActions{margin:0;flex-wrap:wrap}
+.hostActions .cta{flex:1;min-width:168px}
+.hostActions .secondary{height:54px;margin:0}
+#codeNote:empty,#progress:empty{display:none}
+#queue,#settings,#uploadTools,#capture{border-top:1px solid var(--line);padding:20px 0}
+#workspace{margin-top:24px}
+#queue h2{font-size:29px}
+#requests,#add{border:0;margin:0;padding:0}
+#requests button{align-items:baseline;text-align:left}
+#requests button small{margin:0}
+#requests:empty::after{display:block;content:"New requests appear here while this page is open.";font-size:15px;color:var(--soft);padding-top:14px}
+#workspace summary,#capture summary{cursor:pointer;font-size:17px;font-weight:550}
+#workspace details[open] summary,#capture[open] summary{margin-bottom:16px}
+#settings p a{text-decoration:underline;text-underline-offset:4px}
+#settings #danger{margin-top:12px;padding-top:16px}
+#capture.solo{border:0;padding:0}
+#capture.solo summary{display:none}
+#byText .textActions{width:100%;gap:16px}
+#byText #sms{display:flex}
+#byText #retention{font-size:14px;margin:6px 0;color:var(--soft)}
+#byText #smsHint{overflow-wrap:anywhere}
+.event .grid>a{min-height:120px}
+#panel.hostPanel .grid{grid-template-columns:repeat(auto-fill,minmax(min(136px,44%),1fr));max-height:min(48vh,495px)}
+#panel.hostPanel .grid:empty{display:block}
+#panel.hostPanel .grid button img{object-fit:contain}
+#panel.hostPanel:has(#review[hidden]){display:none}
+#panel.hostPanel .grid button{width:100%}
+#panel.hostPanel .grid .suggestion{font-size:12px}
+#panel.hostPanel #guestPreview{margin-bottom:0}
+
+#eventCover{display:block;width:min(155px,43vw);height:auto;max-height:195px;object-fit:contain;object-position:left;border-radius:14px;margin-bottom:20px}
+#create .pick{margin-top:16px}
+#codeNote{line-height:1.4}
+#progress{overflow-wrap:anywhere}
+#indexProgress{padding:0 0 20px;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+#indexBar{display:block;width:100%;height:7px;margin-top:10px;appearance:none;border:0;border-radius:8px;overflow:hidden;background:var(--line);accent-color:var(--glow)}
+#indexBar::-webkit-progress-bar{background:transparent}
+#indexBar::-webkit-progress-value{background:var(--glow);border-radius:8px}
+#indexBar::-moz-progress-bar{background:var(--glow);border-radius:8px}

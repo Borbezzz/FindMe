@@ -12,28 +12,71 @@
 <header><a class="brand" href="/"><img alt="" src="/mark.svg">FindMe</a><a href="/#join">Find my photos ↗</a></header>
 <main>
 <section class="intro">
+<img id="eventCover" hidden alt="Event cover">
 <div class="label"><i></i> Private event</div>
 <h1 id="title">Host <em>an event.</em></h1>
-<p class="lead" id="description">Upload event photos, invite guests and review their matches before sharing.</p>
-<form id="create" hidden>
+<p class="lead" id="description">Create a private album or return to one you manage.</p>
+<div id="start" hidden>
+<div class="switcher">
+<button id="newEvent" aria-pressed="true">New event</button>
+<button id="returnEvent" aria-pressed="false">Previous event</button>
+</div>
+<form id="create">
 <label>Event name<input name="name" placeholder="Studio night" required maxlength="64"></label>
-<label>Host code<input type="password" name="code" autocomplete="off" required></label>
-<p>For small, invitation-only events with consenting adults. Access ends after 24 hours.</p>
+<label class="pick"><input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp"><span><b id="coverLabel">Add a cover photo</b><small>Optional · Guests see this on their invite</small></span><strong>+</strong></label>
+<p>We’ll generate a private organiser code. Each event stays open for 24 hours.</p>
 <button class="cta">Create event <span>↗</span></button>
 </form>
+<form id="reopen" hidden>
+<label>Private organiser code<input id="code" required type="password" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="Paste your saved code"></label>
+<p>Use the code you saved for this event. Keep it private.</p>
+<button class="cta">Reopen event <span>↗</span></button>
+</form>
+</div>
 <div id="host" hidden>
-<p>Keep this page’s address private. Save it to manage your event later.</p>
+<div class="hostActions"><button class="cta" id="guestLink" aria-expanded="false" aria-controls="links">Invite guests <span>↗</span></button>
+<button class="secondary" id="copyCode">Copy code</button></div>
+<small id="codeNote" role="status"></small>
+</div>
+<section id="links" hidden><label id="kind" for="url"></label><canvas id="qr" aria-label="QR code for the private link"></canvas><input id="url" readonly><p id="lineNote" hidden></p><button class="secondary" id="saveQR">Save QR code</button><button class="secondary" id="copy">Copy link</button></section>
+
+<section id="workspace" hidden>
+<details id="uploadTools"><summary>Add photos</summary>
+<form id="add" hidden>
+
+<label class="consent"><input type="checkbox" required>All pictured adults agree to private cloud storage, host review, face matching and sharing with selected guests, including delivery through Linq.</label>
+<label class="pick"><input type="file" accept="image/jpeg,image/png,image/webp" multiple required id="files"><span><b id="filename">Select photos</b><small>JPG, PNG or WebP · 500 per event</small></span><strong>+</strong></label>
+<p>Your browser indexes each photo once. The album stores resized pictures and encrypted face measurements.</p>
+<button class="cta">Upload photos <span>↑</span></button>
+</form>
+</details>
+<div id="indexProgress" hidden>
+  <div class="row"><span id="indexStage"></span><span id="indexCount"></span></div>
+  <progress id="indexBar" aria-labelledby="indexStage" aria-describedby="indexCount" value="0" max="1"></progress>
+</div>
+<div id="queue"><div class="row"><h2>Guest requests</h2><button class="text" id="refresh">Refresh</button></div>
+<small id="progress" role="status"></small><div id="requests"></div></div>
+<details id="settings"><summary>Event settings</summary>
+<p>Keep the organiser code and this page's address private. Either gives full access.</p>
+<button class="secondary" id="saveCode">Download organiser code</button>
+<input type="text" readonly hidden id="privateCode" aria-label="Private organiser code">
 <p><a href="/accuracy.html" target="_blank" rel="noopener">Check match accuracy locally ↗</a></p>
-<button class="secondary" id="guestLink">Invite guests</button>
-<button class="secondary" id="refresh">Refresh</button>
-<div id="requests"></div>
+<label class="pick"><input id="query" type="file" accept="image/jpeg,image/png,image/webp"><span><b>Suggest matches from a selfie</b><small>Use with the guest’s permission</small></span><strong>+</strong></label>
+<div id="compare" hidden>
+<button class="secondary" id="group">Find similar shots</button>
+<p id="groupNote" role="status"></p>
 </div>
-<form id="request" hidden>
-<div id="byText" hidden>
-<div class="textActions"><a id="sms" class="secondary">Start by text ↗</a><button type="button" id="copyJoin" class="text">Copy JOIN message</button></div>
-<small id="smsHint" aria-live="polite"></small>
+<div id="danger" hidden><button id="revoke">Revoke shared links</button> <button id="delete">Delete event</button></div>
+</details>
+</section>
+<section id="byText" hidden>
+<p id="smsHint" aria-live="polite"></p>
+<div class="textActions"><a id="sms" class="cta">Start by text ↗</a><button type="button" id="copyJoin" class="text">Copy JOIN message</button></div>
 <input id="joinFallback" aria-label="Private JOIN message" readonly hidden>
-</div>
+<p id="retention">Adults only. Send JOIN, then follow the reply to send a selfie by iMessage or MMS. Linq receives the photo. FindMe processes it on the server and requests deletion from Linq. Your host can use encrypted face measurements for up to an hour. Linq may keep media until deletion. Delivered copies can remain on devices. Reply STOP or DELETE to withdraw.</p>
+</section>
+<details id="capture" hidden open><summary>Use a selfie in this browser</summary>
+<form id="request" hidden>
 <label>Name the host will recognise<input id="label" required maxlength="60" autocomplete="given-name"></label>
 <label class="pick"><input type="file" id="face" required accept="image/jpeg,image/png,image/webp"><b id="faceName">Add your selfie</b><strong>+</strong></label>
 <p>Choose a clear photo with only your face. Your selfie stays on this device.</p>
@@ -47,34 +90,21 @@
 <p>Your organiser can match your selfie for up to one hour. Approval or withdrawal ends access and requests deletion of the measurements.</p>
 <button class="cta">Request my photos <span>→</span></button>
 </form>
+</details>
 <section id="guest" hidden>
 <p>Save this private address to check back. Anyone with the link can see your approved photos.</p>
 <button class="secondary" id="check">Check for photos</button>
 <button class="text" id="withdraw">Withdraw request</button>
 </section>
-<form id="add" hidden>
-<h2>Upload event photos</h2>
-<label class="consent"><input type="checkbox" required>All pictured adults agree to private cloud storage, host review, face matching and sharing with selected guests.</label>
-<label class="pick"><input type="file" accept="image/jpeg,image/png,image/webp" multiple required id="files"><span><b id="filename">Select photos</b><small>JPG, PNG or WebP · 30 per event</small></span><strong>+</strong></label>
-<p>Photos are resized here and stored privately on Vercel. The host can remove them.</p>
-<button class="cta">Upload photos <span>↑</span></button>
-</form>
 <p role="status" id="status"></p>
-<section id="links" hidden><label id="kind" for="url"></label><canvas id="qr" aria-label="QR code for the private link"></canvas><input id="url" readonly><p id="lineNote" hidden></p><button class="secondary" id="saveQR">Save QR code</button><button class="secondary" id="copy">Copy link</button></section>
-<div id="danger" hidden><button id="revoke">Revoke shared links</button> <button id="delete">Delete event</button></div>
 </section>
 <section id="panel" hidden>
 <div class="row"><h2 id="heading">Review photos</h2><span id="count"></span></div>
-<div id="guestPreview" hidden><div><p id="person"></p><p id="matchNote" role="status"></p><button id="suggest" class="text">Suggest matches</button> <button id="dismiss" class="text">Remove request</button></div></div>
-<div id="compare" hidden>
-<button class="secondary" id="group">Find similar shots</button>
-<p id="groupNote" role="status"></p>
-</div>
+<div id="guestPreview" hidden><div><p id="person"></p><p id="matchNote" role="status"></p><button id="suggest" class="text">Refresh matches</button> <button id="dismiss" class="text">Remove request</button></div></div>
 <div id="grid" class="grid"></div>
 <button hidden id="download" class="cta">Download all ↓</button>
 <section id="review" hidden>
-<p>Tap each photo to select it. Check the guest in person before you share. A suggested match can be wrong.</p>
-<label class="pick"><input id="query" type="file" accept="image/jpeg,image/png,image/webp"><span><b>Suggest matches from a selfie</b><small>Use with the guest’s permission</small></span><strong>+</strong></label>
+<p>Check each photo and verify the guest in person before sharing.</p>
 <button id="clear" class="secondary">Clear selection</button><button id="remove" class="secondary" disabled>Remove selected photos</button>
 <button id="share" class="cta" disabled>Share selection</button>
 </section>

@@ -20,6 +20,8 @@
     "@fontsource-variable/dm-sans": "5.3.1",
     "@fontsource-variable/newsreader": "5.3.1",
     "@luxorai/sandbox": "1.12.0",
+    "@tensorflow/tfjs": "4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "4.22.0",
     "@vercel/analytics": "2.0.1",
     "@vercel/blob": "2.9.0",
     "@vercel/speed-insights": "2.1.1",
@@ -28,7 +30,8 @@
     "motion": "^15.0.2",
     "qrcode": "1.5.4",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "sharp": "0.34.5"
   },
   "private": true,
   "overrides": {

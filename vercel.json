@@ -2,11 +2,37 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "headers": [
-    {"source": "/(.*)", "headers": [
-      {"key":"Referrer-Policy","value":"no-referrer"},
-      {"key":"X-Content-Type-Options","value":"nosniff"},
-      {"key":"Content-Security-Policy","value":"default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"}
-    ]},
-    {"source":"/models/(.*)","headers":[{"key":"Cache-Control","value":"public, max-age=86400"}]}
-  ]
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+        }
+      ]
+    },
+    {
+      "source": "/models/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/linq.js": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/{@vladmandic/face-api/model/*,@tensorflow/tfjs-backend-wasm/dist/*.wasm}"
+    }
+  }
 }

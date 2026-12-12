@@ -2,23 +2,76 @@ import {scorePhotos} from './similarity.js'
 import {convert} from './photo.js'
 import QRCode from 'qrcode'
 import {zipSync} from 'fflate'
-import {eventFaces,referenceFace,ready} from './match.js'
-import {model,rank} from './descriptor.js'
-import {createHostKeys,openSearch,seal} from './private-search.js'
+import {referenceFace,ready} from './match.js'
+import {album,photoLoader} from './album.js'
+import {albumLimit,organiserCode,readCode} from './photo-index.js'
+import {createHostKeys,seal} from './private-search.js'
 const el=id=>document.getElementById(id)
 const tell=s=>el('status').textContent=s
 const reveal=(...ids)=>ids.forEach(id=>el(id).hidden=false)
 const auth=Object.fromEntries(new URLSearchParams(location.hash.slice(1)))
 const selected=new Set(),images=new Map()
 const link=({event,secret})=>location.origin+'/event.html#'+new URLSearchParams({event,secret})
-let busy=false,request=null,hostPublicKey
+const library=album(auth,api),previews=photoLoader(api)
+let busy=false,request=null,hostPublicKey,hostTimer,version,edit=0
+let invitationVisible=false,coverUrl
+function displayCover(file){
+  if(coverUrl)URL.revokeObjectURL(coverUrl)
+  el('eventCover').hidden=!file
+  if(file)el('eventCover').src=coverUrl=URL.createObjectURL(file)
+}
+el('coverFile').onchange=()=>{
+  const file=el('coverFile').files[0]
+  displayCover(file)
+  el('coverLabel').textContent=file?'Change cover photo':'Add a cover photo'
+}
+function hideLink(){
+  el('links').hidden=true
+  el('guestLink').setAttribute('aria-expanded','false')
+  invitationVisible=false
+}
+function chooseTab(create){
+  displayCover(create?el('coverFile').files[0]:null)
+  el('create').hidden=!create
+  el('reopen').hidden=create
+  el('newEvent').setAttribute('aria-pressed',String(create))
+  el('returnEvent').setAttribute('aria-pressed',String(!create))
+  tell('')
+}
+el('newEvent').onclick=()=>chooseTab(true)
+el('returnEvent').onclick=()=>chooseTab(false)
+action('reopen',async()=>{
+  const credentials=readCode(el('code').value)
+  const result=await api('reopen',credentials)
+  if(result.role!=='host')throw new Error('Use the organiser code.')
+  enter(credentials)
+},'onsubmit')
+el('saveCode').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([organiserCode(auth)],{type:'text/plain'}))
+  saveFile(url,'FindMe-'+auth.event.slice(0,6)+'-organiser.txt')
+  el('codeNote').textContent='Keep this file private. Paste its contents into Reopen event.'
+  setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+el('copyCode').onclick=async()=>{
+  const value=organiserCode(auth)
+  try{await navigator.clipboard.writeText(value);el('copyCode').textContent='Copied. Keep it private.'}
+  catch{el('settings').open=true;el('privateCode').value=value;reveal('privateCode');el('privateCode').select()}
+}
+el('settings').ontoggle=()=>{
+  if(el('settings').open)return
+  el('privateCode').hidden=true
+  el('privateCode').value=''
+  el('copyCode').textContent='Copy code'
+}
+window.addEventListener('pagehide',()=>{clearInterval(hostTimer);library.clear();previews.clear()})
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 function resetSelection(){
   request=null
   selected.clear()
   el('matchNote').textContent=''
   resetRanking()
   el('guestPreview').hidden=true
-  el('links').hidden=true
+  hideLink()
   for(const b of el('requests').querySelectorAll('button'))b.setAttribute('aria-pressed','false')
   update()
 }
@@ -34,7 +87,8 @@ function action(id,fn,ev='onclick'){
     if(ev==='onsubmit')e.preventDefault()
     if(busy)return tell('Wait for the current action to finish.')
     busy=true
-    el('links').hidden=true
+    if(id!=='guestLink')hideLink()
+    edit++
     tell('')
     try{await fn(e)}catch(err){tell(err.message||'Try again.')}finally{busy=false}
   }
@@ -42,10 +96,12 @@ function action(id,fn,ev='onclick'){
 async function api(action,body={}){
   const res=await fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({event:auth.event,secret:auth.secret,action,...body})})
-  if(!res.ok)throw new Error((await res.json().catch(()=>({}))).error||'Could not reach event storage.')
-  return action==='photo'?res.blob():res.json()
+  if(!res.ok)throw Object.assign(new Error((await res.json().catch(()=>({}))).error||'Could not reach event storage.'),{status:res.status})
+  return action==='photo'||action==='cover'?res.blob():res.json()
 }
 function displayLink(data,message){
+  invitationVisible=!!data.invite
+  el('guestLink').setAttribute('aria-expanded',String(invitationVisible))
   el('url').value=link(data)
   el('lineNote').hidden=!data.line
   el('lineNote').textContent=data.line?'Guests can text JOIN with this link to '+data.line+(data.sandbox?' (test phone only).':'.'):''
@@ -71,14 +127,15 @@ function update(){
   el('share').textContent=label+' ('+selected.size+') ↗'
   for(const [id,{tile}] of images)tile.setAttribute('aria-pressed',String(selected.has(id)))
 }
-async function view(){
-  const event=await api('view')
+async function view(snapshot){
+  const event=snapshot?.role?snapshot:await api('view')
   const host=event.role==='host'
   el('title').textContent=event.name
+  if(event.cover&&!coverUrl)displayCover(await api('cover'))
   el('description').textContent={
-    invite:'Add a selfie to find your photos. Your organiser will review the matches.',
+    invite:event.line?'Request your photos by message or use this browser.':'Add a selfie to request your photos. Your organiser checks each match.',
     guest:event.photos.length?'Your host has shared these photos.':event.until?'Your selection is no longer available.':'Waiting for host review. This page checks for photos every 15 seconds for 10 minutes.',
-    host:'Your private host page',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
+    host:'Only you can upload photos. Save your organiser code to return.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
   if(event.role==='invite'){
     if(!event.pub||!crypto.subtle){
       el('description').textContent=event.pub
@@ -88,8 +145,9 @@ async function view(){
     }
     if(event.line){
       const join='JOIN '+auth.event+'.'+auth.secret
-      const hint='Send the JOIN message to '+event.line+' for a private selfie link. Keep photos out of chat.'
-      el('sms').href='sms:'+event.line+'?body='+encodeURIComponent(join)
+      const hint='Send the prepared JOIN message to '+event.line+'.'
+      const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+      el('sms').href='sms:'+event.line+(apple?'&':'?')+'body='+encodeURIComponent(join)
       el('smsHint').textContent=(event.sandbox?'Test phone only. ':'')+hint
       el('copyJoin').onclick=async()=>{
         try{
@@ -106,7 +164,9 @@ async function view(){
       reveal('byText')
     }
     hostPublicKey=event.pub
-    reveal('request')
+    el('capture').open=!event.line
+    el('capture').classList.toggle('solo',!event.line)
+    reveal('capture','request')
     return
   }
   if(event.role==='guest'){
@@ -118,7 +178,14 @@ async function view(){
   }
   if(host){
     el('requests').replaceChildren()
-    reveal('host','danger','review')
+    reveal('host','workspace','danger','review')
+    if(event.testOnly){
+      el('description').textContent='Private phone test. Keep this page open for automatic delivery to the registered phone.'
+      el('uploadTools').hidden=true
+    }
+    el('review').hidden=!event.photos.length
+    el('panel').classList.add('hostPanel')
+    el('uploadTools').open=!event.photos.length
     reveal('add')
   }
   if(event.role==='upload'){el('description').textContent='This upload link is no longer available.';return}
@@ -127,66 +194,78 @@ async function view(){
   el('expiry').textContent='Access ends '+new Date(event.until||event.expires).toLocaleString()+'.'
   el('heading').textContent=host?'Review photos':'Your photos'
   el('count').textContent=event.photos.length+(event.photos.length===1?' photo':' photos')
+  previews.clear()
   el('grid').replaceChildren()
-  for(const image of images.values()){
-    image.faces?.forEach(v=>v.fill(0))
-    URL.revokeObjectURL(image.url)
-  }
   images.clear()
   resetSelection()
   el('download').hidden=true
-  if(!event.photos.length)el('grid').textContent='No photos yet.'
+  if(!event.photos.length)el('grid').textContent=host?'Add photos to start matching requests.':'No photos yet.'
   for(const id of event.photos){
     const tile=document.createElement(host?'button':'a')
-    const blob=await api('photo',{id})
-    const url=URL.createObjectURL(blob)
     const img=new Image()
     img.alt='Photo '+(images.size+1)
-    img.src=url
     tile.append(img)
-    if(host)tile.disabled=true
     if(host)tile.onclick=()=>{
       if(busy)return
       selected.has(id)?selected.delete(id):selected.add(id)
       update()
-      el('links').hidden=true
+      hideLink()
     }
-    else{tile.href=url;tile.download='FindMe-'+(images.size+1)+'.jpg'}
-    images.set(id,{tile,url,blob})
+    else tile.download='FindMe-'+(images.size+1)+'.jpg'
+    images.set(id,{tile})
     el('grid').append(tile)
+    previews.watch(id,tile,img,host)
   }
   tell('')
   if(host){
-    for(const {tile} of images.values())tile.disabled=false
-    el('compare').hidden=images.size<2||!event.groupChecks
+    el('compare').hidden=images.size<2||images.size>30||!event.groupChecks
     el('group').disabled=false
     el('groupNote').textContent='Luxor compares scores only. Your photos and face data stay out of this check.'
-    renderRequests(event.requests)
     update()
+    await refreshRequests(event)
+    watchHost()
   }
   el('download').hidden=host||!event.photos.length
   if(event.role==='guest')el('panel').hidden=!event.photos.length
 }
 action('create',async e=>{
-  const result=await api('create',Object.fromEntries(new FormData(e.target)))
+  const file=el('coverFile').files[0]
+  const cover=file?await convert(file):undefined
+  const result=await api('create',{name:e.target.elements.name.value,cover})
   enter(result)
 },'onsubmit')
 el('files').onchange=()=>el('filename').textContent=el('files').files.length+' selected'
+function showIndexProgress(done,total,loading=false){
+  const bar=el('indexBar')
+  bar.max=total
+  bar.value=done
+  el('indexStage').textContent=loading?'Loading saved index':'Scanning photos'
+  el('indexCount').textContent=done+' of '+total+' · '+Math.floor(100*done/total)+'%'
+  el('progress').textContent=''
+  reveal('indexProgress')
+}
 action('add',async e=>{
   const files=Array.from(el('files').files)
-  if(files.length>30)throw new Error('Choose up to 30 photos.')
+  if(files.length+images.size>albumLimit)throw new Error('An event can hold up to '+albumLimit+' photos.')
   let n=0
   try{
+    showIndexProgress(0,files.length)
     for(const file of files){
-      tell('Uploading '+(n+1)+' of '+files.length+'…')
-      await api('upload',{jpeg:await convert(file),consent:true})
+      await library.add(await convert(file))
       n++
+      showIndexProgress(n,files.length)
     }
-    tell(n+' uploaded.')
-  }catch(err){tell(n+' uploaded. '+err.message)}
+  }catch(err){
+    await view()
+    tell(n+' uploaded. '+err.message)
+    return
+  }finally{
+    el('indexProgress').hidden=true
+  }
   e.target.reset()
   el('filename').textContent='Select photos'
-  if(!el('host').hidden)await view()
+  await view()
+  tell(n+' uploaded and indexed.')
 },'onsubmit')
 action('refresh',view)
 action('group',async()=>{
@@ -194,6 +273,7 @@ action('group',async()=>{
   const tiles=Array.from(images.values(),entry=>entry.tile)
   note.textContent='Checking similar shots…'
   try{
+    for(const tile of tiles)await tile.load()
     const scores=await scorePhotos(tiles)
     const {groups,remaining}=await api('group',{photos:[...images.keys()],scores})
     for(const tile of tiles)tile.querySelector('.shotGroup')?.remove()
@@ -214,7 +294,7 @@ action('share',async()=>{
   if(request){
     const renew=renewing()
     const effect=renew?'Renew the expired gallery for up to one hour? You’ll get a new link to share privately. No alert will be sent.':'This replaces any previous selection.'
-    if(!confirm('Have you verified '+request.label+' in person and checked every selected photo? '+effect))return
+    if(!confirm('Have you verified '+request.label+' in person and checked every selected photo? '+(request.direct?'Linq will deliver photos to the guest and may retain copies. ':'')+effect))return
     const result=await api('approve',{id:request.id,photos:[...selected],verified:true,renew})
     await view()
     if(result.renewal){
@@ -235,7 +315,7 @@ action('query',async e=>{
   const url=URL.createObjectURL(file)
   try{
     await ready()
-    await suggest([await referenceFace(url)])
+    showMatches(library.match([await referenceFace(url)]))
   }finally{URL.revokeObjectURL(url)}
 },'onchange')
 function resetRanking(){
@@ -244,35 +324,67 @@ function resetRanking(){
     el('grid').append(tile)
   }
 }
-async function suggest(queries){
+function showMatches(hits){
+  resetRanking()
+  for(const id of hits.slice().reverse()){
+    const {tile}=images.get(id)
+    const label=document.createElement('span')
+    label.className='suggestion'
+    label.textContent='Possible match'
+    tile.append(label)
+    el('grid').prepend(tile)
+  }
+  el('grid').scrollTop=0
+  const note=hits.length?hits.length+' suggested. Select the correct photos.':'No close matches. Check the album manually.'
+  if(request)el('matchNote').textContent=note
+  else tell(note)
+}
+function fingerprint(data){return JSON.stringify([data.photos,data.indexed,data.requests])}
+async function refreshRequests(data){
+  const progress=el('progress')
   try{
-    if(!images.size)throw new Error('Add event photos first.')
-    selected.clear()
-    update()
-    resetRanking()
-    await ready()
-    const assets=[]
-    for(const [id,img] of images){
-      const progress='Checking '+(assets.length+1)+' of '+images.size+'…'
-      tell(progress)
-      el('matchNote').textContent=progress
-      img.faces??=await eventFaces(img.url)
-      assets.push({id,faces:img.faces})
+    await library.load(data,showIndexProgress)
+    await library.scan(data.requests)
+    if(data.testOnly){
+      for(const item of data.requests)if(item.auto&&item.search){
+        const ids=library.hits(item.id)
+        if(ids?.length===1){
+          await api('approve',{id:item.id,photos:ids,automatic:true})
+          return view()
+        }
+      }
     }
-    const hits=rank({model,queries,assets})
-    for(const {id} of hits.slice().reverse()){
-      const {tile}=images.get(id)
-      const label=document.createElement('span')
-      label.className='suggestion'
-      label.textContent='Possible match'
-      tile.append(label)
-      el('grid').prepend(tile)
+    progress.textContent=data.photos.length?data.photos.length+' indexed · Checking for requests':''
+    version=fingerprint(data)
+  }catch{
+    version=null
+    progress.textContent='Index incomplete. Refresh to retry.'
+  }finally{
+    el('indexProgress').hidden=true
+  }
+  if(request){
+    const current=data.requests.find(r=>r.id===request.id)
+    if(!current||current.search!==request.search||current.shared!==request.shared)resetSelection()
+  }
+  renderRequests(data.requests)
+}
+function watchHost(){
+  clearInterval(hostTimer)
+  hostTimer=setInterval(async()=>{
+    if(busy||document.hidden)return
+    const before=edit
+    let data
+    try{data=await api('view')}catch(err){
+      if(err.status===404){clearInterval(hostTimer);library.clear();location.reload()}
+      return
     }
-    el('grid').scrollTop=0
-    const note=hits.length?hits.length+' suggested. Tap each correct photo to select it.':'No close matches. Check the album manually.'
-    el('matchNote').textContent=note
-    tell(note)
-  }finally{queries.forEach(q=>q.fill(0))}
+    if(busy||before!==edit||fingerprint(data)===version)return
+    busy=true
+    try{
+      if(data.photos.join()!==Array.from(images.keys()).join())await view(data)
+      else await refreshRequests(data)
+    }catch{tell('Refresh to check the latest photos.')}finally{busy=false}
+  },10000)
 }
 action('revoke',async()=>{
   if(!confirm('Cancel all requests, remove their face measurements and disable guest and gallery links?'))return
@@ -291,13 +403,13 @@ function enter(data){
 }
 function renderRequests(items){
   const list=el('requests')
-  const heading=document.createElement('h2')
-  heading.textContent='Guest requests ('+items.length+')'
-  list.replaceChildren(heading)
+  list.replaceChildren()
   for(const entry of items){
     const b=document.createElement('button'),detail=document.createElement('small')
     b.textContent=entry.label
-    detail.textContent=entry.shared?'Shared':entry.renewalPhotos?'Gallery expired':entry.search?'Private search':entry.expired?'Search expired':'Manual'
+    b.setAttribute('aria-pressed',String(request?.id===entry.id))
+    const hits=library.hits(entry.id)
+    detail.textContent=entry.shared?'Shared':entry.renewalPhotos?'Gallery expired':entry.search?(hits?hits.length+' suggested':'Review'):entry.expired?'Search expired':'Manual'
     b.append(detail)
     list.append(b)
     b.onclick=async()=>{
@@ -317,6 +429,7 @@ function renderRequests(items){
         tell('')
         el('person').textContent='Review for '+entry.label
         reveal('guestPreview')
+        if(entry.search&&hits)showMatches(hits)
         update()
         el('panel').scrollIntoView({behavior:'smooth',block:'nearest'})
       }catch(e){tell(e.message)}
@@ -325,14 +438,20 @@ function renderRequests(items){
   }
 }
 action('guestLink',async()=>{
+  if(invitationVisible)return hideLink()
   if(!crypto.subtle)throw new Error('Open this page over HTTPS to create a private selfie invite.')
   const keys=await createHostKeys(auth)
-  displayLink(await api('invite',{keys}),'Guests can request photos here. Only share this QR with attendees.')
+  const invitation=await api('invite',{keys})
+  displayLink({...invitation,invite:true},'Scan to request your photos. Only share this with attendees.')
 })
 action('suggest',async()=>{
   try{
-    const {keys,search}=await api('search',{id:request.id})
-    await suggest(await openSearch(auth,keys,search))
+    const data=await api('view')
+    if(data.photos.join()!==Array.from(images.keys()).join())return view(data)
+    await refreshRequests(data)
+    const hits=request&&library.hits(request.id)
+    if(!hits)throw new Error('Search has expired or is unavailable.')
+    showMatches(hits)
   }catch(err){
     el('matchNote').textContent='Search unavailable. Refresh or choose photos manually.'
     throw err
@@ -422,7 +541,8 @@ action('download',async()=>{
   tell('Preparing your photos…')
   const entries={}
   let i=0
-  for(const {blob:file} of images.values()){
+  for(const {tile} of images.values()){
+    const file=await tile.load()
     entries['FindMe-'+(++i)+'.jpg']=new Uint8Array(await file.arrayBuffer())
   }
   const zip=URL.createObjectURL(new Blob([zipSync(entries,{level:0})],{type:'application/zip'}))
@@ -434,4 +554,4 @@ if(auth.event&&auth.secret){
   busy=true
   view().catch(e=>tell(e.message)).finally(()=>{busy=false})
 }
-else reveal('create')
+else {reveal('start');chooseTab(location.hash!=='#reopen')}

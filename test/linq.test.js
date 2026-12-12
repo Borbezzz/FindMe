@@ -287,3 +287,30 @@ test('Shipmas receives only the keyed person ID after a live interaction', async
   const id=createHmac('sha256','private').update('findme-35771e:linq:synthetic').digest('hex').slice(0,24)
   assert.deepEqual(JSON.parse(opts.body),{project_id:'findme-35771e',channel:'linq',hashed_person_id:'u_'+id})
 })
+
+test('a single signed photo keeps only its attachment ID in encrypted intake',async()=>{
+  const event=fixture(),id='2d7e6ac6-d34a-4888-b2d4-b734d68fa50c'
+  event.data.parts=[{type:'media',id,url:'https://example.invalid/never-follow-this',
+    mime_type:'image/jpeg',size_bytes:400,filename:'private.jpg'}]
+  const storage=memoryStorage()
+  assert.equal((await invoke(handlerWith(storage),Buffer.from(JSON.stringify(event)))).body.status,'queued')
+  const value=[...storage.records.values()][0]
+  assert.ok(!String(value).includes(id))
+  assert.deepEqual(openMessage(JSON.parse(value),inboxKey,clock).parts,[{type:'media',id}])
+})
+
+test('attachment reads reject foreign URLs and oversize streams before processing',async()=>{
+  const {attachments}=await import('../lib/linq/attachments.js')
+  const id='2d7e6ac6-d34a-4888-b2d4-b734d68fa50c'
+  for(const host of ['cdn.linqapp.com.evil.invalid','cdn.linqapp.com']){
+    let downloads=0
+    const media=attachments({apiKey:'synthetic',fetchImpl:async (url,opts)=>{
+      if(opts.method==='GET')return Response.json({id,status:'complete',content_type:'image/jpeg',size_bytes:3,
+        download_url:'https://'+host+'/test'})
+      downloads++
+      return new Response('oversize')
+    }})
+    await assert.rejects(media.read(id,async()=>{}),/invalid_attachment/)
+    assert.equal(downloads,host==='cdn.linqapp.com'?1:0)
+  }
+})

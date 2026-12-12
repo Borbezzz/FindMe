@@ -29,3 +29,23 @@ test('only an authorised host invite and its guest page offer the configured tes
   delete process.env.LINQ_TEST_SENDER_HASH
   assert.equal((await invoke({...host,action:'invite'})).line,undefined)
 })
+
+test('name-only creation is limited and never grants access to an earlier event',async t=>{
+  const files=new Map()
+  t.mock.method(store,'read',async p=>files.get(p))
+  t.mock.method(store,'write',async (p,data)=>files.set(p,{data:Buffer.from(data),tag:'1'}))
+  const before=process.env
+  const origin='https://findme-shipmas.vercel.app'
+  process.env={VERCEL_ENV:'production',FINDME_PRIVATE_ORIGIN:origin,FINDME_HOST_CODE:'admin',BLOB_STORE_ID:'test'}
+  t.after(()=>{process.env=before})
+  const invoke=(body,site=origin)=>handler({method:'POST',headers:{'content-type':'application/json',origin:site,'x-forwarded-for':'192.0.2.1'},body},
+    {setHeader(){},status(code){this.code=code;return this},json(value){return this.code||value}})
+  const create={action:'create',name:'Studio'}
+  assert.equal(await invoke(create,'https://elsewhere.invalid'),403)
+  const a=await invoke(create),b=await invoke(create)
+  assert.notEqual(a.secret,b.secret)
+  assert.equal((await invoke({...a,action:'reopen'})).role,'host')
+  assert.equal(await invoke({...a,action:'reopen',secret:b.secret}),404)
+  for(let i=2;i<10;i++)assert.ok((await invoke(create)).event)
+  assert.equal(await invoke(create),429)
+})

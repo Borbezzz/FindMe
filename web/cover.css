@@ -46,3 +46,13 @@ footer{justify-content:flex-end;min-height:32px}
   .actions{gap:16px;font-size:14px}
   .actions .cta{min-height:44px;padding:13px 16px;gap:10px}
 }
+
+main .actions{gap:14px}
+.actions .organise{background:#0b213f88;color:var(--paper);border:1px solid #fff9;backdrop-filter:blur(16px)}
+.actions .organise:hover{background:#153b60bf}
+.organise span{font-size:21px;line-height:1}
+@media(max-width:520px){
+  main .actions{gap:10px}
+  main .actions .cta{padding:12px;min-height:50px;justify-content:center;gap:8px;font-size:14px}
+}
+@media(max-width:375px){main .actions .cta{width:100%;justify-content:space-between;padding-inline:20px}}

@@ -152,7 +152,7 @@ test('current private chat and exact recipient are checked before every send', a
 
 test('approval is authoritative, scoped, host verified and rechecked after provider lookup', async () => {
   for (const patch of [{approved: false}, {hostVerified: false}, {eventId: randomUUID()},
-    {url: 'https://different.invalid/#secret'}, {url: 'https://example.invalid/?secret=x'}, {count: 31}]) {
+    {url: 'https://different.invalid/#secret'}, {url: 'https://example.invalid/?secret=x'}, {count: 501}]) {
     const f = setup(), consumer = f.make()
     await consumer.processMessage(f.message(`JOIN ${f.invitation}`))
     const approval = f.approve()
@@ -811,4 +811,100 @@ test('expired linked galleries require explicit verified renewal without a new n
   assert.equal(f.galleries().length, 1)
   await f.send('STOP')
   await assert.rejects(f.service({...approval, renew: true}))
+})
+
+async function directFixture({privateTest=false}={}){
+  const f=setup(),store=createEventStore(f.storage),origin='https://example.invalid'
+  const bridge=guestBridge({store,origin,signingKey:randomBytes(32),now:f.now})
+  const calls=[],direct=[],attachment=randomUUID()
+  const fetchImpl=async(url,options)=>{
+    if(url.includes('/attachments/')){
+      calls.push(options.method)
+      if(options.method==='DELETE')return new Response(null,{status:204})
+      return Response.json({id:attachment,content_type:'image/jpeg',status:'complete',size_bytes:3,
+        download_url:'https://cdn.linqapp.com/photo.jpg'})
+    }
+    if(url==='https://cdn.linqapp.com/photo.jpg'){
+      assert.equal(options.headers,undefined)
+      assert.equal(options.redirect,'error')
+      calls.push('download')
+      return new Response(Uint8Array.of(1,2,3))
+    }
+    if(options.method==='POST')direct.push(...JSON.parse(options.body).message.parts.filter(p=>p.type==='media'))
+    return f.fetchImpl(url,options)
+  }
+  const client=linqClient({apiKey:'synthetic',key:f.key,fetchImpl})
+  const query=Float32Array.from({length:128},(_,i)=>i/500)
+  const consumer=createConsumer({store:f.store,bridge,key:f.key,now:f.now,client,origin,
+    recognise:async bytes=>{assert.equal(bytes.length,3);return query.slice()}})
+  const service=events(store,'test',f.now,{notifyApproved:consumer.notifyApproved,revoke:consumer.revoke})
+  const host=await service({action:'create',code:'test',name:'Sample'})
+  const keys=await createHostKeys(host)
+  const invite=await service({...host,action:'invite',keys})
+  const jpeg=Buffer.concat([Buffer.from([255,216,255]),randomBytes(20),Buffer.from([255,217])])
+  await service({...host,action:'upload',consent:true,jpeg:jpeg.toString('base64')})
+  if(privateTest){
+    const path=host.event+'/info',entry=await store.read(path)
+    await store.write(path,JSON.stringify({...JSON.parse(entry.data),testSender:f.senderHash}),entry.tag)
+  }
+  const send=async text=>{f.tick();return consumer.processMessage(f.message(text))}
+  const photo=()=>{f.tick();return f.message('',{parts:[{type:'media',id:attachment}]})}
+  await send('JOIN '+invite.event+'.'+invite.secret)
+  const call=(action,fields={})=>service({...host,action,...fields})
+  return {...f,send,call,photo,consumer,calls,direct,bridge,host,query,jpeg}
+}
+
+test('one consented attachment becomes an encrypted request and only the approved shot reaches chat',async()=>{
+  const f=await directFixture()
+  await f.consumer.processMessage(f.photo())
+  assert.deepEqual(f.calls,[])
+  await f.send('I AGREE Jo')
+  const msg=f.photo()
+  assert.equal(await f.consumer.processMessage(msg),'sent')
+  assert.equal(await f.consumer.processMessage(msg),'duplicate')
+  assert.deepEqual(f.calls,['GET','download','DELETE'])
+  const {requests,photos}=await f.call('view')
+  assert.equal(requests.length,1)
+  const [{id,label,direct,auto}]=requests
+  assert.equal(label,'Jo')
+  assert.equal(direct,true)
+  assert.equal(auto,false)
+  const {keys,search}=await f.call('search',{id})
+  const {openSearch}=await import('../web/private-search.js')
+  assert.deepEqual(await openSearch(f.host,keys,search),[f.query])
+  await assert.rejects(f.call('approve',{id,photos,automatic:true}),{status:400})
+  assert.equal(f.direct.length,0)
+  await f.call('approve',{id,photos,verified:true})
+  assert.equal(f.direct.length,1)
+  const token=new URL(f.direct[0].url).searchParams.get('photo')
+  assert.deepEqual(await f.bridge.media(token),f.jpeg)
+  await assert.rejects(f.bridge.media(token+'a'))
+  await f.send('DELETE')
+  await assert.rejects(f.bridge.media(token))
+})
+
+test('only an explicitly provisioned single-photo phone test can auto-approve a direct request',async()=>{
+  const f=await directFixture({privateTest:true})
+  await f.send('I AGREE Test')
+  await f.consumer.processMessage(f.photo())
+  const {requests,photos,testOnly}=await f.call('view')
+  assert.equal(testOnly,true)
+  assert.equal(requests[0].auto,true)
+  await f.call('approve',{id:requests[0].id,photos,automatic:true})
+  assert.equal(f.direct.length,1)
+  await f.send('STOP')
+  await assert.rejects(f.bridge.media(new URL(f.direct[0].url).searchParams.get('photo')))
+})
+
+test('stale consent, duplicate images and STOP never authorise downloads',async()=>{
+  for(const which of ['expired','multiple','stopped']){
+    const f=await directFixture()
+    await f.send('I AGREE Guest')
+    if(which==='expired')f.tick(601000)
+    if(which==='stopped')await f.send('STOP')
+    const image=f.photo()
+    if(which==='multiple')image.parts.push(image.parts[0])
+    await f.consumer.processMessage(image)
+    assert.deepEqual(f.calls,[])
+  }
 })
