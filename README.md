@@ -59,7 +59,7 @@ The [ranking code](web/descriptor.js) suggests photos with a distance below 0.51
 | Feature | What to expect |
 | --- | --- |
 | Local finder | Up to 500 files, 40 MB each. JPG, PNG, WebP and browser-playable MP4, MOV or WebM clips up to 60 seconds. Sampling every two seconds can miss brief appearances. |
-| Hosted album | Each event accepts up to 30 guest requests. Private Vercel Blob storage holds up to 500 resized photos, the optional cover and an [encrypted index](web/photo-index.js) for each photo. The organiser’s browser scans each photo once and decrypts the index when you reopen the event. Access ends after 24 hours. Storage cleanup can take longer. |
+| Hosted album | Each event accepts up to 30 guest requests. Private Vercel Blob storage holds up to 500 resized photos, the optional cover and an [encrypted index](web/photo-index.js) for each photo. The organiser’s browser scans each photo once and loads the saved measurements when a selfie needs matching. It reuses them while the page stays open. Access ends after 24 hours. Storage cleanup can take longer. |
 | Browser selfie | The selfie stays on your device. Your browser [encrypts the measurements](web/private-search.js) for the organiser. These measurements can identify you. |
 | Chat selfie | Linq receives the image. After consent, FindMe downloads it, measures the face on the server and asks Linq to delete the attachment. Linq may retain media until deletion. FindMe stores the encrypted measurements and discards the selfie. |
 | Matching | The organiser can use the guest’s measurements for up to an hour. Approval or withdrawal ends access and requests deletion. Reply `STOP` to stop messages or `DELETE` to withdraw. |

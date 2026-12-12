@@ -84,15 +84,17 @@
 </section>
 <div id="requestOptions" hidden>
 <div id="findActions">
-  <a id="sms" class="cta upRight" hidden>Start by text</a>
   <button id="findPhotos" class="secondary" aria-haspopup="dialog" hidden>Use browser</button>
 </div>
 <section id="byText" aria-label="Find your photos by text" hidden>
 <small id="sandboxNote" hidden>Texting is limited to the registered test phone.</small>
 <ol class="textSteps">
-  <li><div>Send the prepared <b>JOIN</b> message to <bdi id="smsNumber"></bdi>.
-    <small>Blank draft? <button type="button" id="copyJoin" class="text copyAction" aria-live="polite"><span>Copy JOIN message</span><span class="success">✓ Copied</span></button></small>
-    <input id="joinFallback" aria-label="Private JOIN message" readonly hidden>
+  <li><div>Send the prepared message to <bdi id="smsNumber"></bdi>.
+    <div class="messageActions">
+      <a id="sms" class="cta upRight" hidden>Start by text</a>
+      <small>Blank draft? <button type="button" id="copyJoin" class="text copyAction" aria-live="polite"><span>Copy message</span><span class="success">✓ Copied</span></button></small>
+    </div>
+    <input id="joinFallback" aria-label="Prepared message" readonly hidden>
     <small id="smsHint" role="status"></small>
   </div></li>
   <li><div>To agree to face matching, reply <b>I AGREE</b> followed by your first and last name.

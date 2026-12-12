@@ -99,10 +99,13 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 #finder #request .consent{margin:18px 0 0}
 #finder #request .text{margin:12px 0 0}
 #findActions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-#findActions :is(a,button){width:auto;min-height:46px;padding:12px 20px;font-size:15px;margin:0;white-space:nowrap}
-#findActions #sms{gap:16px}
-#findActions #sms::after{width:18px;height:18px}
-#findActions #sms[hidden]+button{background:var(--paper);color:var(--ink)}
+#findActions button{width:auto;min-height:46px;padding:12px 20px;font-size:15px;margin:0;white-space:nowrap}
+.messageActions{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-top:12px}
+.messageActions #sms{width:auto;min-height:42px;gap:12px;padding:10px 17px;font-size:15px;white-space:nowrap}
+.textSteps .messageActions small{display:grid;justify-items:start;line-height:1.4;margin:0;font-size:13px}
+.messageActions #copyJoin{white-space:nowrap}
+.messageActions #sms::after{width:18px;height:18px}
+#requestOptions:has(#byText[hidden]) #findPhotos{background:var(--paper);color:var(--ink)}
 #byText{margin:24px 0 0}
 .textSteps{display:grid;gap:18px;list-style:none;padding:0;margin:0;line-height:1.45;counter-reset:step}
 .textSteps li{display:flex;align-items:flex-start;gap:12px;min-width:0;counter-increment:step}
@@ -296,6 +299,7 @@ body:has(dialog[open]){overflow:hidden}
   .browsing .intro{grid-template-columns:minmax(0,1fr)}
   .browsing #findActions{justify-self:start;margin-top:20px}
   .browsing .textSteps{gap:20px;font-size:15px}
+  .messageActions small{font-size:13px}
   .browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:620px){
@@ -310,9 +314,9 @@ body:has(dialog[open]){overflow:hidden}
   .browsing .textSteps li>div{max-width:none}
   .browsing main{padding-top:30px}
   .textSteps small{margin-top:2px}
-  #findActions :is(a,button){font-size:14px;padding:10px 15px;min-height:44px}
+  #findActions button{font-size:14px;padding:10px 15px;min-height:44px}
   .browsing #findActions{justify-self:stretch}
-  .browsing #findActions :is(a,button){flex:auto;justify-content:center}
+  .browsing #findActions button{flex:auto;justify-content:center}
   .textSteps li{gap:10px}
   .textSteps{font-size:15px}
   .browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
@@ -329,7 +333,8 @@ body:has(dialog[open]){overflow:hidden}
   .privateAccess{flex-wrap:wrap}
   .privateAccess .secondary{width:100%}
   .privateAccess small{max-width:none}
-  #findActions #sms{gap:8px}
+  .messageActions{column-gap:10px}
+  .messageActions #sms{gap:6px;padding:10px 12px;font-size:14px}
 }
 @media(max-width:355px){
   .hostActions{grid-template-columns:1fr}

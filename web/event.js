@@ -236,7 +236,6 @@ async function view(snapshot){
     reveal('add')
   }
   if(event.role==='upload'){el('description').textContent='This upload link is no longer available.';return}
-  tell(event.photos.length?'Loading photos…':'')
   reveal('panel')
   el('expiry').textContent='Access ends '+new Date(event.until||event.expires).toLocaleString()+'.'
   el('heading').textContent=host?'Event photos':browsing?'All photos':'Your photos'
@@ -326,9 +325,8 @@ function showIndexProgress(done,total,loading=false){
   const bar=el('indexBar')
   bar.max=total
   bar.value=done
-  el('indexStage').textContent=loading?'Loading saved index':'Scanning photos'
+  el('indexStage').textContent=loading?'Preparing selfie search':'Scanning new photos'
   el('indexCount').textContent=done+' of '+total+' · '+Math.floor(100*done/total)+'%'
-  el('progress').textContent=''
   reveal('indexProgress')
 }
 action('add',async e=>{
@@ -401,9 +399,15 @@ action('query',async e=>{
   if(!file||!confirm('Did the guest agree to use this selfie for matching?'))return
   const url=URL.createObjectURL(file)
   try{
+    const data=await api('view')
+    if(data.photos.join()!==Array.from(images.keys()).join())await view(data)
+    await library.load(data,showIndexProgress)
     await ready()
     showMatches(library.match([await referenceFace(url)]))
-  }finally{URL.revokeObjectURL(url)}
+  }finally{
+    el('indexProgress').hidden=true
+    URL.revokeObjectURL(url)
+  }
 },'onchange')
 function resetRanking(){
   const grid=el('grid')
@@ -433,7 +437,9 @@ function fingerprint(data){return JSON.stringify([data.photos,data.indexed,data.
 async function refreshRequests(data){
   const progress=el('progress')
   try{
-    await library.load(data,showIndexProgress)
+    const searching=data.requests.some(item=>item.search)
+    progress.textContent=searching?'Matching selfies…':''
+    await library.load(data,showIndexProgress,{readSaved:searching})
     await library.scan(data.requests)
     let retry=false
     for(const item of data.requests)if(item.albumSearch&&item.search){

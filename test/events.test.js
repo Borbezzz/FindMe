@@ -363,3 +363,36 @@ test('older albums need sharing consent and a single-photo test cannot publish a
   await assert.rejects(call({...shared,action:'view'}))
   await assert.rejects(call({...publish,confirmSharing:true}),{status:403})
 })
+
+test('reopening a host panel defers saved measurements until a search and reuses them until removal',async()=>{
+  const {album}=await import('../web/album.js')
+  const {randomId,sealIndex}=await import('../web/photo-index.js')
+  const {call}=fixture()
+  const host=await call(create)
+  const ids=[randomId(),randomId()]
+  for(const id of ids)await call({...host,...upload,id,index:await sealIndex(host,id,[query])})
+  const reads=[]
+  const library=album(host,async(action,body)=>{
+    assert.equal(action,'indexes')
+    reads.push(body.photos)
+    return call({...host,action,...body})
+  })
+  const idle=async()=>{
+    const data=await call({...host,action:'view'})
+    await library.load(data,()=>assert.fail('no progress bar on idle reopen'),{readSaved:false})
+    return data
+  }
+  const opened=await idle()
+  await idle()
+  assert.deepEqual(reads,[])
+  await library.load(opened,()=>{})
+  assert.deepEqual(library.match([query.slice()]),ids)
+  await library.load(opened,()=>{})
+  assert.deepEqual(reads,[ids])
+  await call({...host,action:'remove',photos:[ids[0]]})
+  await idle()
+  assert.deepEqual(library.match([query.slice()]),[ids[1]])
+  library.clear()
+  await idle()
+  assert.deepEqual(reads,[ids])
+})

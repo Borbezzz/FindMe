@@ -31,9 +31,11 @@ export function album(auth,api){
       keep(id,values)
     }catch(error){wipe(values);throw error}
   }
-  async function load({photos,indexed=[]},progress){
+  async function load({photos,indexed=[]},progress,{readSaved=true}={}){
     prune(new Set(photos))
-    const ids=indexed.filter(id=>!faces.has(id))
+    // Opening the panel only needs the list of indexed photo IDs. Fetch the
+    // encrypted measurements on the first search, then reuse them in memory.
+    const ids=readSaved ? indexed.filter(id=>!faces.has(id)) : []
     if(ids.length)progress(faces.size,photos.length,true)
     // Keep responses under the function payload limit even for crowded photos.
     // Wait for the group before decrypting, so failed batches leave no background writes.
@@ -47,16 +49,19 @@ export function album(auth,api){
       }
     }
     // Upgraded albums can have old photos with no saved index yet.
-    if(faces.size<photos.length)progress(faces.size,photos.length)
-    for(const id of photos)if(!faces.has(id)){
-      if(indexed.includes(id))throw new Error('Photo index unavailable. Refresh to retry.')
+    if(readSaved&&ids.some(id=>!faces.has(id)))throw new Error('Photo index unavailable. Refresh to retry.')
+    const saved=new Set(indexed)
+    const missing=photos.filter(id=>!saved.has(id)&&!faces.has(id))
+    let done=photos.length-missing.length
+    if(missing.length)progress(done,photos.length)
+    for(const id of missing){
       await ready()
       const url=URL.createObjectURL(await api('photo',{id}))
       try{
         const values=await eventFaces(url)
         await api('index',{id,index:await sealIndex(auth,id,values)})
         keep(id,values)
-        progress(faces.size,photos.length)
+        progress(++done,photos.length)
       }finally{URL.revokeObjectURL(url)}
     }
   }
