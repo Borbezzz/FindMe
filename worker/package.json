@@ -1,0 +1,8 @@
+{
+  "name": "findme-worker",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@luxorai/sandbox": "1.12.0"
+  }
+}

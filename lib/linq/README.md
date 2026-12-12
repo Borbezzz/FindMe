@@ -1,0 +1,66 @@
+# Linq private messaging
+
+Agent B implementation for [issue 1](https://github.com/Borbezzz/FindMe/issues/1#issuecomment-7651700811). Continues `174f8ee`, uses A's `guestBridge` and shared descriptor scorer, and restricts live messaging to an explicitly configured Vercel preview. Local tests do not establish Linq delivery, UK texting or real Luxor execution.
+
+## Guest flow
+
+Send `JOIN <guest URL>` or `JOIN <event.secret>` using the host-issued invite. The verified sender and private chat are bound to one active event. The reply contains a retry-stable, one-request browser link lasting at most ten minutes. The browser handles adult opt-in, local capture, encrypted measurements and manual review. Messaging neither collects selfies nor establishes identity.
+
+`MANUAL` creates a review request without a selfie. The host independently verifies the guest and approves a release. B retrieves that release from A, checks the event/grant/approval binding, and sends only the approved private URL. Caller-provided URLs and approval booleans are never used.
+
+`ALERTS ON` opts into later approved releases for this event; alerts default off. `ALERTS OFF` disables late alerts. `STOP` (also UNSUBSCRIBE, CANCEL, END or QUIT) stops replies/alerts, closes linked access and removes the search through A's cancellation fence. A new JOIN is required afterward. `DELETE` additionally removes the request/grant and scrubs B's inbox/outbox. STOP/DELETE take precedence over attachments and other text parts. No reply is attempted after STOP; the provider may independently acknowledge it.
+
+Attachments receive a browser/manual-flow explanation. Their URLs, IDs, filenames and sizes are discarded at parsing; no media is fetched. Group and outbound messages are ignored. Before every send B rereads Linq's chat, requires the same single external recipient, and rechecks cancellation and host approval. A send already accepted by Linq cannot be recalled by a later STOP. DELETE cannot remove saved device copies or provider-side messages.
+
+## Durability and privacy
+
+- Verify Standard Webhooks HMAC over original bytes, version `2026-02-03`, signed delivery ID and a five-minute timestamp window. Limit bodies to 256 KiB. Return coarse errors only.
+- Atomically create an encrypted private inbox record per delivery. Deduplicate consumer work by chat/message ID. After consumption replace content with an authenticated tombstone until the original 24-hour acceptance window ends.
+- AES-256-GCM encrypt sessions, claims, immutable reply plans and dispatch receipts; authenticate path and expiry. Paths contain keyed hashes. No plaintext contact handles are persisted. Conditional writes and expiring claims prevent stale owners overwriting current work.
+- Use `message.idempotency_key`, not an HTTP header. A lost response retries the original payload/key. Expired camera replies are cancelled rather than replaced under the same key. A's methods remain idempotent with B's operation IDs.
+- STOP/DELETE change the session epoch before external work. DELETE stays blocked until A confirms revocation/erasure and B finishes its purge. Active inbox entries become content-free tombstones; matching expired entries are deleted and checked with uncached reads. Dispatch receipts contain only random release identifiers.
+- State expires logically after 24 hours plus webhook skew. Blob TTL requests eventual cleanup: one day for inbox, two for state. This is not a physical deletion SLA or proof about backups. Cleanup failures remain retryable. Never log payloads, gallery links, contact handles, vectors or provider exceptions/SDK objects.
+- The pilot bounds each conversation to 256 retained operations. Safety commands bypass that limit. No event-to-event matching occurs.
+
+## Server wiring
+
+`api/linq.js` constructs `createPreviewRuntime()` only when `LINQ_CONSUMER_ENABLED=true`. It connects A's `lib/guest-bridge.js` and `lib/event-store.js`. Production consumption is refused even if a flag is copied. Intake-only mode remains available for isolated synthetic webhook tests.
+
+A's event handler should pass these exports into its optional callbacks:
+
+```js
+import {notifyApproved, revoke} from '../lib/linq/preview.js'
+const request = events(store, hostCode, Date.now, {notifyApproved, revoke})
+```
+
+`notifyApproved({eventId,grantId,approvalId,late})` persists a dispatch receipt before attempting delivery. `revoke({eventId,grantId})` queues cancellation/erasure. They return `queued` if processing fails after persistence. Failure of the initial receipt write throws: A must retain the approval ID/pending marker and retry that callback. This source-transaction gap was reported on issue 1; A owns `api/event.js` and the event transaction.
+
+`runtime.drain({cursor,limit})` retries persisted dispatch records, processing revocations first in each page. It returns counts and an optional pagination cursor. `node worker/drain.mjs` runs one full pass on a trusted preview runner and exits nonzero if work failed. A must schedule/reinvoke it for outage recovery. No public notification or plaintext-vector endpoint is introduced.
+
+## Preview configuration
+
+All values are server-only. Keep the three keys independent and stable while records exist.
+
+| Variable | Required value |
+| --- | --- |
+| `VERCEL_ENV` | `preview` for consumption/callbacks |
+| `LINQ_INGRESS_ENABLED` | Explicitly `true` |
+| `LINQ_CONSUMER_ENABLED` | Explicitly `true` after callback/recovery wiring |
+| `LINQ_WEBHOOK_SECRET` | Subscription's `whsec_` plus canonical base64 32-byte key |
+| `LINQ_INBOX_KEY` | Separate canonical base64 random 32-byte inbox/state key |
+| `LINQ_BRIDGE_KEY` | Separate canonical base64 random 32-byte bridge key |
+| `LINQ_API_V3_API_KEY` | Linq chat lookup/reply credential |
+| `FINDME_PRIVATE_ORIGIN` | Trusted HTTPS preview origin without trailing slash |
+| `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` | Existing private Blob configuration; store-ID authentication also needs Vercel OIDC |
+
+Subscribe to `message.received` at `https://<preview-host>/api/linq?version=2026-02-03`. `200 queued/duplicate` acknowledges durable intake and, when enabled, completed/cancelled processing. Consumer outages return `503` for retry. Do not subscribe real guests to a disabled endpoint: disabling intake does not pause provider retry deadlines.
+
+## Verification and remaining evidence
+
+Run `npm test` and `npm run build`. Tests cover the actual signed handler, crypto, conditional writes, concurrent callbacks, lost responses, same-face scoring, group/recipient changes, cancellation races, deletion retries and expiry. The A/B integration test creates a synthetic event, joins through the real bridge, requests manual review, approves a gallery, opts into a late release, stops, rejoins and deletes. Blob/Linq are fake adapters; no real photos or phones are used.
+
+Before a closed preview pilot, confirm sponsor access and the actual UK number/device/protocol path. Test JOIN, synthetic attachment rejection, approval, late opt-in, STOP/DELETE, repeated callbacks and outages on real devices. Record only random references, counts, timing and coarse outcomes. A valid +44 number or mocked iMessage response is not evidence of successful UK texting. No UK delivery capability is verified here.
+
+See [worker/README.md](../../worker/README.md) for sandbox consent, configuration, model review and synthetic execution. No production deployment, subscription creation or paid job is included.
+
+References: [Linq webhooks](https://docs.linqapp.com/channel/imessage/guides/webhooks/), [Linq sends/idempotency](https://docs.linqapp.com/channel/imessage/guides/messaging/sending-messages), [Linq v3 schemas](https://docs.linqapp.com/channel/imessage/llms-full.txt), [Vercel Blob SDK](https://github.com/vercel/storage/tree/main/packages/blob). The pinned Blob SDK source was checked for conditional writes and uncached reads.
