@@ -1,0 +1,42 @@
+# Descriptor worker and Luxor adapter
+
+`match.js` exports async `findCandidates({jobId,model,queries,assets})` and calls A's shared `web/descriptor.js`. Validate the agreed model, UUIDv4/48-hex random IDs, one or two finite 128-number query arrays, up to 30 asset records and up to 100 faces per asset. Duplicate asset IDs yield one best result. The shared scorer also rejects zero/implausible queries and ignores unusable candidate vectors. No normalization occurs.
+
+Model `findme-faceapi-128-v1` uses Euclidean distance strictly below 0.51. Two consistent references are averaged against the **same face**. Return unique `{id,distance}` records ascending by distance. Distances do not establish identity; host verification and approval remain mandatory.
+
+## Server-only sandbox adapter
+
+`createLuxorMatcher()` returns `match(job,authorization)`. Authorization must come from a trusted event-scoped server verifier and contain `{jobId,eventId,grantId,assetIds,expiresAt,consent:true,adultsOnly:true}`. Check IDs/expiry before allocation. The authorization must attest separate sandbox permission from **every affected person**, including candidate group faces. Browser flags and host-only consent are insufficient. No public vector endpoint or transfer from the existing browser flow is introduced. Real-event comparisons remain in the host browser until authenticated consent and provider proof are available.
+
+Install the pinned server-only SDK with `npm ci --prefix worker` (`@luxorai/sandbox` 1.12.0). The adapter creates a fresh 1-vCPU/512-MiB session with inbound/outbound networking, tailnet, default storage mounts, persistent volumes, OpenCode and sticky lifetime disabled. It writes only worker/scorer source. Descriptors travel over stdin, never shell arguments, environment, payload files or raw-image uploads. No credential is passed to the guest. Validate results against authorized asset IDs and scoring constraints.
+
+Execution has a 60-second budget bounded by consent expiry. Always attempt termination, including admitted-session creation failures, malformed output and timeouts. Refuse all candidates if cleanup fails. Maximum lifetime is not deletion proof: Luxor can pause used sessions on expiry, so explicitly close them and request the shortest positive pause-retention fallback. Confirm provider-side retention independently. On unconfirmed cleanup inspect the trusted account and terminate the session; never publish payloads or SDK errors.
+
+Live allocation requires all gates below:
+
+| Variable | Value |
+| --- | --- |
+| `LUXOR_ENABLED` | Explicitly `true` |
+| `LUXOR_CREDITS_CONFIRMED` | `true` only after confirming credits/billing |
+| `LUXOR_RETENTION_CONFIRMED` | `true` only after reviewing payload/log retention |
+| `LUXOR_API_KEY` | Authorized server-only `lx_`/`tk_` key |
+
+These gates do not automatically verify account balance or provider privacy. No paid job was enabled or run during implementation. No automatic provider fallback exists.
+
+## Synthetic smoke and proof
+
+`node worker/smoke.mjs` uses generated, non-biometric coordinates. It still creates a potentially billable sandbox and requires every gate above. Success prints a redacted receipt: random job ID, hashed session reference, model, counts, elapsed time, termination confirmation and `fixture: synthetic`. No vectors, asset IDs, names, phone numbers, gallery secrets or provider exceptions are printed. Retain it only after an actual provider execution. Fake-adapter tests are not execution proof.
+
+`node --test test/worker.test.js` exercises shared scoring, the actual stdin process, consent/credit gates, disabled network/storage, bad outputs, deadlines and failed cleanup. The live SDK was installed and inspected, but sponsor credentials and confirmed credits were unavailable. A real execution receipt remains outstanding.
+
+## Model and accuracy review
+
+Keep face-api as the mobile baseline pending held-out consented evidence. A's [accuracy page](../web/accuracy.html) and [measurement plan](../docs/private-search.md#measurement) compare one/two references with the real preprocessing. Synthetic tests use nonzero artificial coordinates to satisfy the shared scorer's validation.
+
+For small group faces, compare full-frame plus overlapping crops and record missed detections separately. For profile views, compare an independently captured second reference; reject inconsistent references instead of relaxing the threshold. For low light, measure capture rejection/manual completion alongside retrieval recall. These are evaluation proposals, not measured improvements.
+
+[OpenCV YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) and the [SFace example](https://github.com/opencv/opencv_zoo/blob/main/models/face_recognition_sface/demo.py) provide a practical challenger pipeline. A switch needs a new model ID, fresh descriptors, separate threshold calibration and device latency/memory testing. Never mix those embeddings with face-api's. No challenger runtime is shipped and no accuracy superiority is claimed.
+
+Split tuning/evaluation by person and event. On held-out consented photos report TP, FP, FN, precision `TP/(TP+FP)` and recall `TP/(TP+FN)` at the deployed cutoff; undefined denominators are null. Count detection failures as misses on positives. Include group/profile/low-light/target-absent aggregates, latency and device memory. Keep images, identities and descriptors out of reports. LFW verification is not event-search accuracy. No real-event metrics can be claimed without the consented evaluation set.
+
+References checked: [Luxor quickstart](https://luxor.ai/docs/sandbox/quickstart), [session lifecycle/networking/stdin](https://luxor.ai/docs/sandbox/sessions), installed 1.12.0 declarations. Context7 returned an unrelated Bitcoin-mining Luxor library, so the official Agent Cloud docs and pinned package were used for this adapter.
