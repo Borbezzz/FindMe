@@ -4,13 +4,17 @@ The [Linq endpoint](../../api/linq.js) connects one private chat to a guest requ
 
 ## Guest flow
 
-Send `JOIN <guest URL>` or `JOIN <event.secret>` using the host invitation. FindMe links the verified sender and private chat to one active event. The reply contains a browser link for one request. Retries reuse that link. It expires within ten minutes.
+**Join.** Send the prepared `JOIN <event.secret>` message from the host invitation. FindMe links the verified sender and private chat to one event. The reply explains who sees the selfie, how to consent and how to withdraw. It also includes a one-request browser link valid for up to ten minutes.
 
-The guest chooses a selfie and consents in the browser. The organiser verifies the guest and approves the photos. Before sending a gallery link, FindMe checks the event, grant and approval together. Only the event service can supply the link.
+**Selfie in Messages.** Send `I AGREE` followed by your name. Wait for confirmation and send one JPEG or PNG without a caption by iMessage or MMS. The [consumer](direct.js) checks the grant, consent, message order and private chat before fetching the attachment. The [attachment client](attachments.js) reads at most 10 MiB from the Linq CDN. The [server](face.js) measures one face, encrypts the measurements for the organiser and requests deletion of the Linq attachment. Linq may retain it until deletion.
+
+**Browser option.** Open the private link to measure one or two selfies on your device. Only the encrypted measurements go to FindMe.
+
+**Delivery.** The organiser keeps the event open, verifies the guest and selects photos to share. The [bridge](../guest-bridge.js) checks the event, grant and approval before sending the private gallery link. For a selfie sent in chat, the reply can include up to three photos. Each media URL expires within ten minutes. A separate single-photo test allows automatic release for a matching request from one designated phone. A guest cannot enable this option.
 
 `ALERTS ON` opts into later approved releases for this event. Alerts default to off. `ALERTS OFF` disables them. `STOP` (also UNSUBSCRIBE, CANCEL, END or QUIT) stops replies, closes linked access and removes the search. A new JOIN is required afterwards. `DELETE` also removes the request and grant and clears associated inbox and outbox records. STOP and DELETE take precedence over attachments and other text. FindMe sends no reply after STOP. The provider may acknowledge it independently.
 
-For attachments, FindMe replies with instructions for the private selfie link. The parser discards attachment details without fetching media. FindMe ignores groups and outbound messages. Before each send it checks the chat still has the same single recipient. It also rechecks cancellation and host approval. STOP cannot recall a message Linq has already accepted. DELETE cannot remove saved copies or provider messages.
+FindMe skips downloads for unsolicited attachments and sends consent instructions. FindMe ignores groups and outbound messages. Before each send it checks the chat still has the same single recipient. It also rechecks cancellation and host approval. STOP cannot recall a message Linq has already accepted. DELETE cannot remove saved copies or provider messages.
 
 ## Durability and privacy
 
@@ -69,7 +73,7 @@ Subscribe to `message.received` at `https://<host>/api/linq?version=2026-02-03`.
 
 Run `npm test` and `npm run build`. Tests cover the actual signed handler, crypto, conditional writes, concurrent callbacks, lost responses, same-face scoring, group/recipient changes, cancellation races, deletion retries and expiry. The integration test creates a synthetic event, joins through the real bridge, submits a synthetic encrypted search, approves a gallery, opts into a late release, stops, rejoins and deletes. The test uses simulated storage and messaging. It needs no photos or phones.
 
-Before a closed preview pilot, confirm sponsor access and the actual UK number/device/protocol path. Test JOIN, synthetic attachment rejection, approval, late opt-in, STOP/DELETE, repeated callbacks and outages on real devices. Record only random references, counts, timing and coarse outcomes. A valid +44 number or mocked iMessage response is not evidence of successful UK texting. No UK delivery capability is verified here.
+Before a closed preview pilot, confirm sponsor access and the actual UK number/device/protocol path. Test JOIN, consent, an unsolicited image, one authorised selfie, approval, photo delivery, late opt-in, STOP/DELETE and retries on real devices. Record only random references, counts, timing and coarse outcomes. A valid +44 number or mocked iMessage response is not evidence of successful UK texting. No UK delivery capability is verified here.
 
 See [worker/README.md](../../worker/README.md) for sandbox consent, configuration, model review and synthetic execution. The deployed app uses a separate [Luxor task](../shot-groups.js) to group similar shots. Linq receives sandbox messages at the production URL. Enabling public messaging requires a provisioned line and a matching subscription.
 

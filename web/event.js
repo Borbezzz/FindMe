@@ -14,7 +14,7 @@ const selected=new Set(),images=new Map()
 const link=({event,secret})=>location.origin+'/event.html#'+new URLSearchParams({event,secret})
 const library=album(auth,api),previews=photoLoader(api)
 let busy=false,request=null,hostPublicKey,hostTimer,version,edit=0
-let invitationVisible=false,coverUrl
+let invitationVisible=false,coverUrl,restoring=false
 function displayCover(file){
   if(coverUrl)URL.revokeObjectURL(coverUrl)
   el('eventCover').hidden=!file
@@ -85,6 +85,11 @@ function saveFile(href,name){
 function action(id,fn,ev='onclick'){
   el(id)[ev]=async e=>{
     if(ev==='onsubmit')e.preventDefault()
+    if(id==='guestLink'&&restoring){
+      el(id).disabled=true
+      try{await fn(e)}catch(err){tell(err.message)}finally{el(id).disabled=false}
+      return
+    }
     if(busy)return tell('Wait for the current action to finish.')
     busy=true
     if(id!=='guestLink')hideLink()
@@ -135,7 +140,7 @@ async function view(snapshot){
   el('description').textContent={
     invite:event.line?'Request your photos by message or use this browser.':'Add a selfie to request your photos. Your organiser checks each match.',
     guest:event.photos.length?'Your host has shared these photos.':event.until?'Your selection is no longer available.':'Waiting for host review. This page checks for photos every 15 seconds for 10 minutes.',
-    host:'Only you can upload photos. Save your organiser code to return.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
+    host:'Save your code to return. Keep this page open to match new requests.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
   if(event.role==='invite'){
     if(!event.pub||!crypto.subtle){
       el('description').textContent=event.pub
@@ -148,7 +153,7 @@ async function view(snapshot){
       const hint='Send the prepared JOIN message to '+event.line+'.'
       const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
       el('sms').href='sms:'+event.line+(apple?'&':'?')+'body='+encodeURIComponent(join)
-      el('smsHint').textContent=(event.sandbox?'Test phone only. ':'')+hint
+      el('smsHint').textContent=(event.sandbox?'Only the registered test phone can text. Other guests can use the browser below. ':'')+hint
       el('copyJoin').onclick=async()=>{
         try{
           await navigator.clipboard.writeText(join)
@@ -294,7 +299,7 @@ action('share',async()=>{
   if(request){
     const renew=renewing()
     const effect=renew?'Renew the expired gallery for up to one hour? You’ll get a new link to share privately. No alert will be sent.':'This replaces any previous selection.'
-    if(!confirm('Have you verified '+request.label+' in person and checked every selected photo? '+(request.direct?'Linq will deliver photos to the guest and may retain copies. ':'')+effect))return
+    if(!confirm('Have you verified '+request.label+' in person and checked every selected photo? '+(request.direct?'Linq will send up to three photos and a link to the full selection. Delivered copies can be saved. ':'')+effect))return
     const result=await api('approve',{id:request.id,photos:[...selected],verified:true,renew})
     await view()
     if(result.renewal){
@@ -343,7 +348,8 @@ function fingerprint(data){return JSON.stringify([data.photos,data.indexed,data.
 async function refreshRequests(data){
   const progress=el('progress')
   try{
-    await library.load(data,showIndexProgress)
+    restoring=true
+    try{await library.load(data,showIndexProgress)}finally{restoring=false}
     await library.scan(data.requests)
     if(data.testOnly){
       for(const item of data.requests)if(item.auto&&item.search){
@@ -371,7 +377,7 @@ async function refreshRequests(data){
 function watchHost(){
   clearInterval(hostTimer)
   hostTimer=setInterval(async()=>{
-    if(busy||document.hidden)return
+    if(busy)return
     const before=edit
     let data
     try{data=await api('view')}catch(err){

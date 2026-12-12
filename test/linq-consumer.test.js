@@ -885,6 +885,7 @@ test('one consented attachment becomes an encrypted request and only the approve
 
 test('only an explicitly provisioned single-photo phone test can auto-approve a direct request',async()=>{
   const f=await directFixture({privateTest:true})
+  assert.match([...f.sent.values()][0],/sends a match automatically/)
   await f.send('I AGREE Test')
   await f.consumer.processMessage(f.photo())
   const {requests,photos,testOnly}=await f.call('view')
@@ -892,6 +893,7 @@ test('only an explicitly provisioned single-photo phone test can auto-approve a 
   assert.equal(requests[0].auto,true)
   await f.call('approve',{id:requests[0].id,photos,automatic:true})
   assert.equal(f.direct.length,1)
+  assert.match([...f.sent.values()].at(-1),/Your phone test matched 1 photo/)
   await f.send('STOP')
   await assert.rejects(f.bridge.media(new URL(f.direct[0].url).searchParams.get('photo')))
 })
@@ -907,4 +909,25 @@ test('stale consent, duplicate images and STOP never authorise downloads',async(
     await f.consumer.processMessage(image)
     assert.deepEqual(f.calls,[])
   }
+})
+
+test('a chat release attaches up to three photos and links to all approved shots',async()=>{
+  const f=await directFixture()
+  assert.match([...f.sent.values()][0],/host checks photos/)
+  for(let i=0;i<3;i++)await f.call('upload',{consent:true,jpeg:f.jpeg.toString('base64')})
+  await f.send('I AGREE Jo')
+  await f.consumer.processMessage(f.photo())
+  const {requests,photos}=await f.call('view')
+  assert.equal(photos.length,4)
+  await f.call('approve',{id:requests[0].id,photos,verified:true})
+  const reply=[...f.sent.values()].at(-1)
+  assert.match(reply,/The host approved 4 photos/)
+  const link=new URL(reply.match(/https:[^\s]+/)[0])
+  const gallery=Object.fromEntries(new URLSearchParams(link.hash.slice(1)))
+  assert.deepEqual((await f.call('view',gallery)).photos,photos)
+  assert.equal(new Set(f.direct.map(m=>m.url)).size,3)
+  assert.equal(f.direct.length,3)
+  f.tick(600001)
+  await assert.rejects(f.bridge.media(new URL(f.direct[0].url).searchParams.get('photo')))
+  assert.deepEqual((await f.call('view',gallery)).photos,photos)
 })

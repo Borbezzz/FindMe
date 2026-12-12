@@ -25,11 +25,12 @@ async function reserveCreation(req,env){
 
 export default async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store')
-  if(req.method==='GET'&&req.query?.photo){
+  if((req.method==='GET'||req.method==='HEAD')&&req.query?.photo){
     try{
       const bytes=await deployedBridge().media(req.query.photo)
       res.setHeader('Content-Type','image/jpeg')
-      return res.end(bytes)
+      res.setHeader('Content-Length',String(bytes.length))
+      return res.end(req.method==='HEAD'?undefined:bytes)
     }catch{return res.status(404).end()}
   }
   if(req.method!=='POST')return res.status(405).end()

@@ -35,12 +35,16 @@ export function album(auth,api){
     prune(new Set(photos))
     const ids=indexed.filter(id=>!faces.has(id))
     if(ids.length)progress(faces.size,photos.length,true)
-    for(let i=0;i<ids.length;i+=16){
-      const {records}=await api('indexes',{photos:ids.slice(i,i+16)})
-      for(const {id,record} of records){
-        if(record)keep(id,await openIndex(auth,id,record))
+    // Keep responses under the function payload limit even for crowded photos.
+    // Wait for the group before decrypting, so failed batches leave no background writes.
+    for(let i=0;i<ids.length;i+=48){
+      const batch=[]
+      for(let j=i;j<Math.min(i+48,ids.length);j+=16)
+        batch.push(api('indexes',{photos:ids.slice(j,j+16)}))
+      for(const {records} of await Promise.all(batch)){
+        for(const {id,record} of records)if(record)keep(id,await openIndex(auth,id,record))
+        progress(faces.size,photos.length,true)
       }
-      progress(faces.size,photos.length,true)
     }
     // Upgraded albums can have old photos with no saved index yet.
     if(faces.size<photos.length)progress(faces.size,photos.length)

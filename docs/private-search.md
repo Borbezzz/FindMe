@@ -1,5 +1,7 @@
 # Private photo search
 
+This is the original browser capture plan. See the [current workflow](../README.md#how-guests-get-their-photos) for the saved album index and [Linq guide](../lib/linq/README.md) for opt-in chat selfies.
+
 [Run a local check](https://findme-shipmas.vercel.app/accuracy.html) · [Agent B handoff](https://github.com/Borbezzz/FindMe/issues/1#issuecomment-7651700811)
 
 ## Build plan and ownership

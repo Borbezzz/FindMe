@@ -11,15 +11,15 @@ The pilot uses Linq for messaging and Luxor for grouping similar shots. We used 
 [Private search plan, model decision and worker contract](docs/private-search.md)
 
 - [On-device finder](https://findme-shipmas.vercel.app/finder.html) supports folder selection, progressive results, short video timestamps and early stopping. No local photo upload is required.
-- The [host page](https://findme-shipmas.vercel.app/event.html) requires a host code. Only the organiser can upload photos. Guests use an invitation and a selfie to request a private gallery.
-- Linq replies to the registered test phone in sandbox mode. The host browser handles matching. Luxor receives image comparison scores only.
+- The [host page](https://findme-shipmas.vercel.app/event.html) accepts a name and optional cover. It issues a private organiser code for that event. Only the organiser can upload photos. Guests use an invitation and a selfie to request a private gallery.
+- Linq replies to the registered test phone in sandbox mode. The host browser matches guests against the saved index. Only the separate registered phone test can automatically release its single photo. Luxor receives image comparison scores only.
 
 ## Who needs this
 
 | Person | Job | Success |
 |---|---|---|
 | Event organiser | Collect media without publishing an open album | Creates one event, uploads photos, approves access and can erase it |
-| Guest in a photo | Find their own appearances, including late uploads | Uses a selfie locally and receives photos the host approves |
+| Guest in a photo | Find their own appearances, including late uploads | Sends a selfie by iMessage or MMS, or uses the browser. Gets back the approved photos. |
 | Guest declining recognition | Ask for pictures without a face sample | Can contact the organiser outside the selfie request form |
 
 Start with a small, closed event of consenting adults. Keep the public finder empty until a guest selects photos. Keep editing, reels, face search across events, naming strangers, public album browsing and commerce outside scope.
@@ -28,7 +28,7 @@ Start with a small, closed event of consenting adults. Keep the public finder em
 
 1. **Local proof** — Choose an approved album and selfie. Confirm only expected photos appear. Clear everything with Start over.
 2. **Host album**. The host uploads photos to private storage and shares an invitation. Each gallery contains only the selected photos and expires within an hour.
-3. **One Text Away** — B receives JOIN through Linq and replies with a private browser invite. A verifies the invitation. Matching runs in the host browser. A future Luxor option needs separate consent. The host approves the delivery. The guest receives only their approved matches.
+3. **One Text Away** — B receives JOIN through Linq and replies with consent instructions and a browser option. A verifies the invitation. Matching runs in the host browser. A future Luxor option needs separate consent. The host approves the delivery. The guest receives only their approved matches.
 4. **Late photos** — Process new uploads once. Send only new approved matches to subscribed guests. A guest can stop updates or delete their search.
 5. **Video retrieval** — After photos work, sample short videos, merge adjacent matching frames, then return a timestamped link to the original. Never produce an edited movie.
 
@@ -48,10 +48,10 @@ A owns `web/`, `api/event.js`, `lib/events.js`, deployment and the shared interf
 ## Intended guest experience
 
 1. The host distributes a private guest invite. An invitation grants no access to the full album or uploads.
-2. The guest can send the prepared JOIN message or open the invitation directly. The browser asks for a selfie and consent.
+2. The guest can send the prepared JOIN message or open the invitation directly. In chat, wait for consent and a name before accepting one photo. The browser also offers local capture.
 3. Ask for consent before processing a selfie locally. Accept one face. Reject zero, several, blurred or unreadable faces with a plain retry instruction.
 4. Verify entitlement separately from facial similarity. For the pilot, the host verifies the guest in person and checks selections. An uploaded picture alone cannot verify a guest.
-5. Reply with a match count and an expiring private gallery. If delivery supports text only, offer the private browser link. Send no media to group chats.
+5. Reply with up to three approved photos for chat requests and a link to the full selection. If delivery supports text only, offer the private browser link. Send no media to group chats.
 6. On no results, offer another selfie or opt-in alerts. Explain when an event closes. Keep notifications off until requested.
 7. STOP cancels alerts immediately. DELETE cancels work, removes the query and revokes its links. Explain that copies already saved on a phone remain there.
 
@@ -63,14 +63,14 @@ Use server-side modules. Only Linq's verified callback reaches B's public endpoi
 |---|---|---|
 | A · redeemGuest | invitation, hashed sender ID, delivery ID | One event-scoped grant. A replay cannot reassign the guest |
 | A · listApproved | event ID, grant | Eligible asset IDs only. Exclude removed and unreviewed files |
-| A · index photos | Private host session | Event descriptors stay in browser memory by default |
+| A · index photos | Private host session | Store an encrypted per-photo index. Keep decrypted descriptors in host browser memory. |
 | B · findCandidates | job ID, model, query and asset vectors with explicit permission | Ranked opaque asset IDs and distances only |
 | A · queueReview | grant, job ID, candidate IDs | Host review request. Never publish automatically |
 | A · issueGallery | host approval, grant, selected IDs | Revocable link to that subset only |
 | B · deliver | delivery ID, chat ID, gallery link and count | One private reply per approved batch |
 | A + B · erase | scoped grant or host request | Close access immediately. Retry physical deletion on failure |
 
-Use stable delivery IDs to deduplicate retries. Validate provider signatures against the original request bytes before parsing. Never fetch attachments or accept selfies through messaging. Return the same unavailable response for unknown and expired grants.
+Use stable delivery IDs to deduplicate retries. Validate provider signatures against the original request bytes before parsing. Fetch one eligible attachment only after explicit consent in a verified private chat. Request deletion after processing. Return the same unavailable response for unknown and expired grants.
 
 ## Storage and trust boundaries
 
@@ -78,7 +78,7 @@ Use stable delivery IDs to deduplicate retries. Validate provider signatures aga
 - Separate the hosted pilot from local mode. Label uploads before transfer. Use private Vercel Blob and server-side access checks. Disable hosted actions if storage is missing.
 - Give host, guest and gallery links separate random secrets. Keep secrets in URL fragments and send them in request bodies. A forwarded gallery link grants access. Warn the host before sharing.
 - Start with JPEG, PNG and WebP. Limit the local finder to 500 photos at 40 MB each. Process large folders sequentially and allow early stopping. For web contributions, resize and remove metadata before upload. Reject files over 3 MB after conversion.
-- Keep the pilot small. Aim for 30 photos per event, one hour per gallery and 24 hours per event. Check expiry on every read. Schedule deletion separately and verify cleanup.
+- Allow up to 500 photos per event, one hour per gallery and 24 hours per event. Limit Luxor grouping to 2–30 photos. Check expiry on every read. Schedule deletion separately and verify cleanup.
 - Record only random job references, timing, counts and coarse error codes. Exclude message bodies, faces, private links, phone numbers and media from logs and analytics.
 - Use only permissioned adult photos. Require explicit consent from everyone processed, including people in the background. Quarantine uncertain uploads. Offer manual distribution and withdrawal.
 - Before wider testing, document the lawful basis and special-category condition. Review provider retention, data transfers, false matches and deletion. Follow [ICO biometric guidance](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/biometric-data-guidance-biometric-recognition/how-do-we-process-biometric-data-lawfully/).
