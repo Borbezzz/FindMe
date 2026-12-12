@@ -17,7 +17,10 @@ for(const font of ['newsreader','dm-sans']){
   await cp(path+'LICENSE','dist/'+font+'-LICENSE.txt')
 }
 await build({
-  entryPoints:{cover:'components/chromatic-image-demo.tsx',event:'web/event.js'},
+  entryPoints:{cover:'components/chromatic-image-demo.tsx',event:'web/event.js',metrics:'web/metrics.js'},
   outdir:'dist',format:'esm',bundle:true,jsx:'automatic',minify:true,
-  define:{'process.env.NODE_ENV':'"production"'}
+  define:{
+    'process.env.NODE_ENV':'"production"',
+    'process.env.VERCEL_ENV':JSON.stringify(process.env.VERCEL_ENV ?? 'development')
+  }
 })
