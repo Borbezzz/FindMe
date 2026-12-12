@@ -17,7 +17,7 @@ for(const font of ['newsreader','dm-sans']){
   await cp(path+'LICENSE','dist/'+font+'-LICENSE.txt')
 }
 await build({
-  entryPoints:{cover:'components/chromatic-image-demo.tsx',event:'web/event.js'},
+  entryPoints:{cover:'components/chromatic-image-demo.tsx',event:'web/event.js','speed-insights':'web/speed-insights.js'},
   outdir:'dist',format:'esm',bundle:true,jsx:'automatic',minify:true,
   define:{'process.env.NODE_ENV':'"production"'}
 })
