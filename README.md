@@ -49,11 +49,11 @@ Open [Find my photos](https://findme-shipmas.vercel.app/#join), paste the full g
 1. **Join the event.** Choose **Start by text** and send the prepared `JOIN` message. If the draft is blank, choose **Copy message** and paste it into the chat.
 2. **Give consent.** Read the reply. If you’re 18 or older and agree, send `I AGREE` with your first and last name in one message. For example, `I AGREE Alex Smith`.
 3. **Wait for the selfie prompt.** Send one clear JPEG or PNG by iMessage or MMS, without a caption. Complete these steps within ten minutes.
-4. **Save your photos.** FindMe sends every match automatically. Up to 40 photos arrive in one message. If you have more, the rest follow in the same chat.
+4. **Save your photos.** FindMe sends all your matches automatically, up to 40 photos per message. You don’t need to reply for the rest.
 
-![Example desktop conversation. Alex joins, consents, sends a selfie and gets all four matches in one message.](docs/images/chat.jpg)
+![Example desktop conversation. Alex joins, consents, sends a selfie and gets all four matches in one message.](docs/images/automatic-delivery.jpg)
 
-*We rendered this example from [simulated chat replies](test/linq-consumer.test.js). We hid the invitation code and replaced attachments with labels.*
+*This [simulated chat](test/linq-consumer.test.js) uses labels in place of photos and hides the invitation code.*
 
 <details>
 <summary><strong>Did the organiser send a text message link?</strong></summary>
