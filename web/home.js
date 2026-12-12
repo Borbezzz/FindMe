@@ -14,5 +14,7 @@ document.querySelector('#join form').onsubmit=e=>{
     el('join').querySelector('[role=status]').textContent='Use the full FindMe link, including the part after #.'
     return
   }
-  location.assign('/event.html#'+new URLSearchParams({event:data.get('event'),secret:data.get('secret')}))
+  const invite=new URLSearchParams({event:data.get('event'),secret:data.get('secret')})
+  if(data.has('sms'))invite.set('sms',data.get('sms'))
+  location.assign('/event.html#'+invite)
 }

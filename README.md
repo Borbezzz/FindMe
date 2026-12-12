@@ -20,9 +20,9 @@ The first search downloads the face model. Your files stay in the browser. With 
 
 ## How guests get their photos
 
-[Host an event](https://findme-shipmas.vercel.app/event.html), enter a name and add an optional cover. Save the private organiser code. It opens **Previous event** on another device.
+[Host an event](https://findme-shipmas.vercel.app/event.html), enter a name and add an optional cover. Choose **Copy organiser link** and save it privately. Open it directly or paste it into **Previous event**. Older organiser codes still work.
 
-Only organisers can add photos. Upload the files once and choose **Copy guest link** or **Show QR**. Anyone with that link can browse and save every shot, including later uploads. Check that everyone pictured agrees before sharing. FindMe has no direct connection to Drive or Dropbox.
+Only organisers can add photos. Upload the files once and choose **Copy public link** or **Show QR**. Anyone with that link can browse and save every shot, including later uploads. Check that everyone pictured agrees before sharing. FindMe has no direct connection to Drive or Dropbox.
 
 Guests can open the link directly or paste it into **Find my photos** on the homepage. They need no selfie to browse. A selfie is required for a personal selection. Keep the organiser page open to match requests.
 
@@ -32,7 +32,7 @@ Guests can open the link directly or paste it into **Find my photos** on the hom
 
 *We used a sample event and the site's cover image to keep guest photos private.*
 
-**By message** · The Linq sandbox accepts one registered test phone. The phone number serves more than one event. Tap **Start by text** on the album page and send the prepared `JOIN` message. Read the reply. If you agree, send `I AGREE Jo` with your own name. Wait for confirmation, then send one JPEG or PNG selfie by iMessage or MMS. SMS alone carries text.
+**By message** · The Linq sandbox accepts one registered test phone. Use **Copy text message link** to share a direct route to Messages, or choose **Start by text** on the album page. Send the prepared `JOIN` message. It tells FindMe which event to search. If the draft is empty, use **Copy JOIN message**. Read the reply. If you agree, send `I AGREE Jo` with your own name. Wait for confirmation, then send one JPEG or PNG selfie by iMessage or MMS. SMS alone carries text.
 
 **In the browser** · Anyone with an invitation can choose **Use a selfie in this browser**. Enter a name the organiser knows, select one or two selfies and consent to matching. Leave the request open to see the results.
 

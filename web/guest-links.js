@@ -1,80 +1,79 @@
-import {organiserCode} from './photo-index.js'
 import {createHostKeys} from './private-search.js'
+import {messageLink} from './message-link.js'
 
 const el=id=>document.getElementById(id)
 
-// Safari requires clipboard access during the click. Resolve the URL after
-// the server has checked the organiser and created the event's guest link.
+// Keep the clipboard operation inside the click on browsers that require it.
 async function copy(value){
   if(typeof value==='string')return navigator.clipboard.writeText(value)
   if(window.ClipboardItem&&navigator.clipboard?.write){
     const text=value.then(url=>new Blob([url],{type:'text/plain'}))
+    text.catch(()=>{})
     return navigator.clipboard.write([new ClipboardItem({'text/plain':text})])
   }
   return navigator.clipboard.writeText(await value)
 }
 
+let lastButton,resetTimer
+export function copied(button){
+  clearTimeout(resetTimer)
+  lastButton?.classList.remove('copied')
+  button.classList.add('copied')
+  lastButton=button
+  resetTimer=setTimeout(()=>button.classList.remove('copied'),2300)
+}
+
 export function setupSharing({auth,api,link,displayLink}){
-  let phone,privateTest=false,shared=false,preparing=false,timer
-  const note=message=>{
-    clearTimeout(timer)
-    el('copyStatus').textContent=message
-    timer=setTimeout(()=>el('copyStatus').textContent='',3000)
-  }
-  const manual=(value,label)=>{
-    const field=el(label==='Phone number'?'phoneFallback':'privateCode')
-    field.value=value
-    field.setAttribute('aria-label',label)
+  let privateTest=false,shared=false,preparing=false
+  function manual(url,privateLink){
+    const field=el(privateLink?'privateCode':'phoneFallback')
+    field.value=url
     field.hidden=false
     field.focus()
     field.select()
     field.onblur=()=>{field.hidden=true;field.value=''}
+    el('copyStatus').textContent='Clipboard access is off. Copy the selected link manually.'
   }
-  el('copyCode').onclick=async()=>{
-    const code=organiserCode(auth)
-    try{await copy(code);note('Organiser code copied. Keep it private.')}
-    catch{manual(code,'Private organiser code')}
+  async function write(button,value,privateLink=false){
+    el('copyStatus').textContent=''
+    try{await copy(value)}
+    catch{return manual(await value,privateLink)}
+    copied(button)
   }
-  el('copyPhone').onclick=async()=>{
-    if(!phone)return
-    try{await copy(phone);note('Phone number copied. Guests need the link to join this event.')}
-    catch{manual(phone,'Phone number')}
-  }
-  const invite=async()=>{
+  el('copyCode').onclick=()=>write(el('copyCode'),link(auth),true)
+  async function invite(text){
     const keys=await createHostKeys(auth)
-    const data=await api('invite',{keys,album:!privateTest,confirmSharing:!privateTest&&!shared})
-    if(!privateTest)shared=true
+    const album=!text&&!privateTest
+    const data=await api('invite',{keys,album,confirmSharing:album&&!shared})
+    if(album)shared=true
+    if(text)return messageLink(link(data),data.line)
     return data
   }
-  async function share(qr){
+  async function share(action){
     if(preparing)return
-    if(!privateTest&&!shared&&!confirm('Anyone with this new link can see every photo, including future uploads. Has everyone pictured agreed to sharing the full album?'))return
+    const text=action==='copyPhone'
+    if(!text&&!privateTest&&!shared&&!confirm('Anyone with this new link can see every photo, including future uploads. Has everyone pictured agreed to sharing the full album?'))return
     preparing=true
-    el('guestLink').disabled=el('guestQR').disabled=true
-    const result=invite()
+    const button=el(action)
+    button.setAttribute('aria-busy','true')
     try{
-      if(!qr){
-        const url=result.then(link)
-        // A browser can reject clipboard access before the network resolves.
-        url.catch(()=>{})
-        try{
-          await copy(url)
-          note(privateTest?'Guest link copied.':'Guest link copied. Anyone with this link can browse the album.')
-          return
-        }catch{/* Use the selectable link and QR code instead. */}
+      if(action==='guestQR'){
+        displayLink(await invite(false),privateTest?'Private phone test':'Public album link')
+        return
       }
-      displayLink(await result,privateTest?'Private phone test':'Guest album link')
-    }catch(err){note(err.message||'Could not create the guest link. Try again.')}
-    finally{preparing=false;el('guestLink').disabled=el('guestQR').disabled=false}
+      const url=text?invite(true):invite(false).then(link)
+      url.catch(()=>{})
+      await write(button,url)
+    }catch(err){el('copyStatus').textContent=err.message||'Could not create the link. Try again.'}
+    finally{preparing=false;button.removeAttribute('aria-busy')}
   }
-  el('guestLink').onclick=()=>share(false)
-  el('guestQR').onclick=()=>share(true)
+  for(const id of ['guestLink','copyPhone','guestQR'])el(id).onclick=()=>share(id)
   return event=>{
-    phone=event.line
     privateTest=!!event.testOnly
     shared=!!event.sharedAlbum
-    el('copyPhone').hidden=!phone
-    el('lineNote').textContent=phone?phone+(event.sandbox?' · Test phone only':' · Start with the guest link'):
-      'Guests can use a selfie in their browser.'
+    el('albumLabel').textContent=privateTest?'Copy test invite':'Copy public link'
+    el('copyPhone').disabled=!event.line
+    el('lineNote').textContent=event.line?event.line+(event.sandbox?' · Test phone only':' · iMessage or MMS'):
+      'Texting unavailable. Guests can use the browser.'
   }
 }

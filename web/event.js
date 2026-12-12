@@ -5,7 +5,8 @@ import {zipSync} from 'fflate'
 import {referenceFace,ready} from './match.js'
 import {album,photoLoader} from './album.js'
 import {albumLimit,readCode} from './photo-index.js'
-import {setupSharing} from './guest-links.js'
+import {setupSharing,copied} from './guest-links.js'
+import {composeMessage} from './message-link.js'
 import {seal} from './private-search.js'
 const el=id=>document.getElementById(id)
 const tell=s=>el('status').textContent=s
@@ -17,6 +18,11 @@ const library=album(auth,api),previews=photoLoader(api)
 let busy=false,request=null,hostPublicKey,hostTimer,version,edit=0
 let coverUrl
 const showSharing=setupSharing({auth,api,link,displayLink})
+// The event cover tracks the title even when it wraps or the web font loads late.
+new ResizeObserver(([entry])=>{
+  if(document.body.classList.contains('organising'))
+    el('eventCover').style.setProperty('--titleHeight',entry.contentRect.height+'px')
+}).observe(el('title'))
 function displayCover(file){
   if(coverUrl)URL.revokeObjectURL(coverUrl)
   el('eventCover').hidden=!file
@@ -44,9 +50,16 @@ function chooseTab(create){
 el('newEvent').onclick=()=>chooseTab(true)
 el('returnEvent').onclick=()=>chooseTab(false)
 action('reopen',async()=>{
-  const credentials=readCode(el('code').value)
+  const input=el('code').value.trim()
+  let credentials
+  if(input.startsWith('https://')||input.startsWith('http://')){
+    const url=new URL(input)
+    const data=new URLSearchParams(url.hash.slice(1))
+    if(url.origin!==location.origin||url.pathname!=='/event.html')throw new Error('Paste the organiser link for this site.')
+    credentials={event:data.get('event'),secret:data.get('secret')}
+  }else credentials=readCode(input)
   const result=await api('reopen',credentials)
-  if(result.role!=='host')throw new Error('Use the organiser code.')
+  if(result.role!=='host')throw new Error('Use the private organiser link or code.')
   enter(credentials)
 },'onsubmit')
 
@@ -120,10 +133,16 @@ async function view(snapshot){
   el('eyebrow').textContent=host?'Organiser':browsing?'Event album':'Private event'
   el('title').textContent=event.name
   if(event.cover&&!coverUrl)displayCover(await api('cover'))
+  if(host&&!event.cover){
+    el('eventCover').src='/mark.svg'
+    el('eventCover').alt=''
+    el('eventCover').classList.add('defaultCover')
+    reveal('eventCover')
+  }
   el('description').textContent={
     invite:event.line?'Request your photos by message or use this browser.':'Add a selfie to request your photos. Your organiser checks each match.',
     guest:event.photos.length?'Your host has shared these photos.':event.until?'Your selection is no longer available.':'Waiting for host review. This page checks for photos every 15 seconds for 10 minutes.',
-    host:'Anyone with the guest link can browse all photos. Keep this page open to match requests.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
+    host:'Anyone with the public link can view all photos. Keep this page open to match requests.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
   if(event.role==='invite'){
     if(!browsing&&(!event.pub||!crypto.subtle)){
       el('description').textContent=event.pub
@@ -133,16 +152,20 @@ async function view(snapshot){
     }
     if(browsing)el('description').textContent=event.line?'':'Browse the album or use a selfie to find your photos.'
     if(event.line){
-      const join='JOIN '+auth.event+'.'+(event.joinSecret||auth.secret)
+      const {join,href}=composeMessage({line:event.line,joinSecret:event.joinSecret,event:auth.event,secret:auth.secret},navigator)
+      const textInvite=auth.sms===event.line&&!browsing
       const hint='Text '+event.line+' to find your photos. Send the prepared JOIN message, then follow the reply to send a selfie by iMessage or MMS.'
-      const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
-      el('sms').href='sms:'+event.line+(apple?'&':'?')+'body='+encodeURIComponent(join)
+      el('sms').href=href
+      if(textInvite){
+        el('description').textContent='If Messages opens with an empty draft, copy the JOIN message below and paste it into the chat.'
+        el('sms').textContent='Open Messages'
+      }
       el('smsHint').textContent=hint
       el('sandboxNote').hidden=!event.sandbox
       el('copyJoin').onclick=async()=>{
         try{
           await navigator.clipboard.writeText(join)
-          el('smsHint').textContent='Copied. '+hint
+          copied(el('copyJoin'))
         }catch{
           const field=el('joinFallback')
           field.value=join
@@ -152,6 +175,10 @@ async function view(snapshot){
         }
       }
       reveal('byText')
+      if(textInvite&&/iPhone|iPad|iPod|Android/.test(navigator.userAgent)){
+        // A recipient can always tap Open Messages if the browser blocks app launches.
+        if(document.visibilityState==='visible')el('sms').click()
+      }
     }
     if(event.pub&&crypto.subtle){
       hostPublicKey=event.pub

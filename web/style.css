@@ -51,7 +51,7 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 .consent{align-items:start;cursor:pointer;gap:11px;font-size:15px;line-height:1.45;margin:22px 0;color:var(--soft)}
 .consent input{flex:none;accent-color:var(--paper);width:17px;height:17px;margin:2px 0;cursor:pointer}
 .cta{width:100%;font-size:17px;min-height:56px}
-.cta span{font-size:23px;line-height:.9}
+.cta:not(.copyAction) span{font-size:23px;line-height:.9}
 .secondary{border-radius:50px;font-size:14px;font-weight:550;padding:11px 16px;margin:3px 5px 4px 0}
 #working{gap:18px;margin-top:16px}
 #working progress{flex:1;accent-color:var(--paper)}
@@ -159,16 +159,27 @@ html:has(.event){scrollbar-gutter:stable}
 .switcher{border:1px solid var(--line);border-radius:28px;padding:4px;background:#05152c55}
 .switcher button{flex:1;justify-content:center;border-radius:24px;padding:12px 4px;font-size:15px}
 .switcher [aria-pressed=true]{background:var(--paper);color:var(--ink)}
-/* The guest controls stay together. Only the organiser code has a private section. */
+/* Keep the private organiser link apart from the two links guests can use. */
 .organising main{grid-template-columns:minmax(345px,.85fr) minmax(0,1.25fr);gap:clamp(32px,5vw,96px);padding-top:clamp(38px,6vh,90px)}
 .organising #title,.browsing #title{font-size:clamp(48px,4.7vw,78px);margin:16px 0 10px}
 .organising .lead,.browsing .lead{font-size:16px;line-height:1.5;max-width:30em;margin-bottom:22px}
 .organising .identity,.browsing .identity{display:flow-root}
-.organising #eventCover,.browsing #eventCover{width:clamp(72px,7vw,110px);aspect-ratio:1;object-fit:cover;float:right;margin:0 0 10px 20px}
+.eventTitle{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:16px 0 12px}
+.event .eventTitle #title{margin:0;min-width:0}
+.event .eventTitle #eventCover{flex:none;width:min(var(--titleHeight,100px),34%);max-height:none;aspect-ratio:1;object-fit:cover;margin:0}
+.organising .eventTitle{margin:16px 0}
+.organising #eventCover.defaultCover{object-fit:contain;filter:brightness(0) invert(1);opacity:.85}
 .hostActions,.guestMeta,.privateAccess{display:flex;align-items:center;gap:10px}
-.hostActions{display:grid;grid-template-columns:1fr 1.13fr}
+.hostActions{display:grid;grid-template-columns:1fr 1.31fr}
 .hostActions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;font-size:15px;padding:10px 8px;line-height:1.2;margin:0;min-width:0}
-.hostActions:has(#copyPhone[hidden]) button{grid-column:1/-1}
+.copyAction{position:relative}
+.copyAction .success{display:none}
+.copyAction.copied>*:not(.success){visibility:hidden}
+.copyAction.copied .success{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:inherit;letter-spacing:inherit}
+#host .copyAction.copied{transition:none;background:#d4f3df;border-color:transparent;color:#092f2b}
+#host .copyAction[aria-busy=true]{opacity:.72;cursor:progress}
+#host .copyAction[aria-busy=true] svg{animation:copyPulse 1s ease-in-out infinite alternate}
+@keyframes copyPulse{to{opacity:.25}}
 .hostActions svg,.privateAccess svg,#guestQR svg{width:18px;flex-shrink:0}
 .guestMeta{justify-content:space-between;color:var(--soft);font-size:14px;min-height:44px}
 #guestQR,.privateAccess b{display:inline-flex;align-items:center;gap:7px;font-size:15px}
@@ -248,6 +259,7 @@ html:has(.event){scrollbar-gutter:stable}
 body:has(dialog[open]){overflow:hidden}
 @media(max-width:1100px){
   .hostActions button{font-size:14px;gap:5px}
+  .hostActions svg{display:none}
   .privateAccess{padding:12px}
   .privateAccess .secondary{padding-inline:12px}
 }
@@ -255,7 +267,7 @@ body:has(dialog[open]){overflow:hidden}
   .organising main{grid-template-columns:1fr}
   .browsing main{width:100%}
   .browsing .intro{grid-template-columns:1fr;gap:16px}
-  .browsing #eventCover,.organising #eventCover{width:76px;margin:0 0 0 12px}
+  .event .eventTitle #eventCover{width:min(var(--titleHeight,76px),34%)}
   .browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:620px){
@@ -273,11 +285,14 @@ body:has(dialog[open]){overflow:hidden}
   .guestMeta{gap:5px;flex-wrap:wrap}
 }
 @media(max-width:415px){
-  .hostActions svg{display:none}
   .hostActions button{font-size:13px;padding:8px 4px}
   .privateAccess{flex-wrap:wrap}
   .privateAccess .secondary{width:100%}
   .privateAccess small{max-width:none}
   .browsing #byText .textActions{gap:6px 14px}
   .browsing #sms{font-size:15px;padding-inline:16px}
+}
+@media(max-width:355px){
+  .hostActions{grid-template-columns:1fr}
+  .hostActions button{min-height:42px;font-size:14px}
 }
