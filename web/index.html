@@ -1,40 +1,35 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FindMe • Your event photos</title>
-<meta name="description" content="Find the photos you appear in with a single selfie. Search your own photos on this device.">
-<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css">
-<script type="module" src="/app.js"></script>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FindMe — Find your event photos</title>
+<meta name="description" content="Find the event photos you appear in with one selfie, or collect and privately share photos as a host.">
+<link rel="icon" href="/mark.svg"><link rel="preload" as="image" href="/loch.png">
+<link rel="stylesheet" href="/cover.css"><script type="module" src="/cover.js"></script><script type="module" src="/home.js"></script>
 </head>
 <body>
-<header><a class="brand" href="/"><img alt="" src="/mark.svg">FindMe</a>
-<div class="tools"><button id="privacy"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>On this device</button><a href="/event.html">Host event</a><button id="reset">Start over ↺</button></div></header>
+<div id="cover"><img alt="A tree rushing past a blue loch" src="/loch.png"></div>
+<header><a href="/" class="brand"><img width="34" height="34" src="/mark.svg" alt="">FindMe</a>
+<nav><button id="guide">How it works</button><a href="/event.html">Host an event <span>↗</span></a></nav></header>
 <main>
-<section class="intro">
-<div class="label"><i></i> Event photo finder</div>
-<h1>Find <em>yourself.</em></h1>
-<p class="lead">Pick an album and add one selfie. Find the shots you’re in without scrolling through the rest.</p>
-<div class="inputs">
-<label class="pick" id="albumLabel"><input type="file" id="album" multiple accept="image/jpeg,image/png,image/webp">
-<span class="icon"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="16" height="15" rx="3"/><circle cx="10" cy="9" r="1.2"/><path d="m6 16 4-4 3 3 4-5 4 5M2 8v10q0 4 4 4h11"/></svg></span>
-<span><b id="albumTitle">Add event photos</b><small id="albumDetail">Up to 500 JPG, PNG or WebP files</small></span><strong>+</strong></label>
-<label class="folder"><input type="file" id="folder" multiple webkitdirectory>Choose a whole folder ↗</label>
-<label class="pick"><input id="selfie" type="file" accept="image/jpeg,image/png,image/webp">
-<span class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0M2 7V3h5M17 3h5v4M2 16v5h3M22 16v5h-3"/></svg><img id="avatar" alt="" hidden></span>
-<span><b id="selfieTitle">Add your selfie</b><small>One clear, front-facing photo</small></span><strong>+</strong></label>
-</div>
-<label class="consent"><input id="consent" type="checkbox">Everyone pictured agrees to face matching on this device.</label>
-<button id="search" class="cta">Find my photos <span>↗</span></button>
-<div id="working" hidden><progress max="1" value="0"></progress><button id="stop">Stop scan</button></div>
-<p id="status" role="status" aria-live="polite"></p>
-</section>
-<section id="panel" hidden>
-<div class="row"><h2 id="panelTitle">Event photos</h2><span id="count"></span></div>
-<div id="grid" class="grid"></div>
-<div class="row bottom"><span id="caption"></span><span id="note"></span></div>
-</section>
+<h1>Find yourself.</h1>
+<p>Find the photos you’re in with a single selfie.</p>
+<div class="actions"><a href="/finder.html">Find my photos <svg viewBox="0 0 24 24" width="21" height="21"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></a>
+<button id="open">I have an invite</button></div>
 </main>
-<dialog id="info"><h2>Your photos stay here.</h2><p>FindMe compares faces in this browser. It downloads the model, then processes each photo on your device. We don’t upload your album or selfie.</p><p>Use only photos of adults who agreed to face matching. A match can be wrong. Check the results yourself.</p><p>Start over to clear this page’s selections. Files you save to your device remain there.</p><form method="dialog"><button class="cta">Got it</button></form></dialog>
-<dialog id="preview"><img alt="Selected photograph"><div class="row"><a download>Download original ↓</a><form method="dialog"><button>Close ×</button></form></div></dialog>
+<footer><button id="motion" hidden><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Motion on</span></button></footer>
+<dialog id="instructions">
+<button class="close" aria-label="Close">×</button>
+<h2>How it works</h2>
+<h3>Already have the photos?</h3>
+<p>Pick an album and a selfie. Your browser compares faces on this device. Open the matches to save your favourites.</p>
+<h3>At an event?</h3>
+<p>Scan the host’s QR code or paste your invite. You can contribute photos or request your own set. The host reviews photos before sharing.</p>
+<a href="/finder.html">Open photo finder →</a>
+</dialog>
+<dialog id="join">
+<button class="close" aria-label="Close">×</button><h2>Open an invite</h2>
+<form><label for="invite">Paste the private link from your host.</label>
+<input id="invite" type="url" placeholder="https://…" autocomplete="off" required>
+<p role="status"></p><button type="submit">Open event →</button></form>
+</dialog>
 </body></html>

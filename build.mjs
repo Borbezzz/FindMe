@@ -9,3 +9,15 @@ for(const file of await readdir(api+'/model')){
   if(/^(ssd_mobilenetv1|face_landmark_68_model|face_recognition_model)/.test(file))
     await cp(api+'/model/'+file,'dist/models/'+file)
 }
+
+import {build} from 'esbuild'
+for(const font of ['newsreader','dm-sans']){
+  const path='node_modules/@fontsource-variable/'+font+'/'
+  await cp(path+'files/'+font+'-latin-wght-normal.woff2','dist/'+font+'.woff2')
+  await cp(path+'LICENSE','dist/'+font+'-LICENSE.txt')
+}
+await build({
+  entryPoints:{cover:'components/chromatic-image-demo.tsx',event:'web/event.js'},
+  outdir:'dist',format:'esm',bundle:true,jsx:'automatic',minify:true,
+  define:{'process.env.NODE_ENV':'"production"'}
+})

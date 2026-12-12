@@ -1,3 +1,5 @@
+import QRCode from 'qrcode'
+import {zipSync} from 'fflate'
 import {faces,matches,ready} from './match.js'
 const el=id=>document.getElementById(id)
 const tell=s=>el('status').textContent=s
@@ -5,7 +7,25 @@ const reveal=(...ids)=>ids.forEach(id=>el(id).hidden=false)
 const auth=Object.fromEntries(new URLSearchParams(location.hash.slice(1)))
 const selected=new Set(),images=new Map()
 const link=({event,secret})=>location.origin+'/event.html#'+new URLSearchParams({event,secret})
-let busy=false
+let busy=false,request=null,reference=null
+function resetSelection(){
+  request=null
+  selected.clear()
+  if(reference)URL.revokeObjectURL(reference)
+  reference=null
+  el('reference').removeAttribute('src')
+  el('guestPreview').hidden=true
+  el('links').hidden=true
+  for(const b of el('requests').querySelectorAll('button'))b.setAttribute('aria-pressed','false')
+  update()
+}
+function saveFile(href,name){
+  const a=document.createElement('a')
+  a.href=href
+  a.download=name
+  a.click()
+}
+
 function action(id,fn,ev='onclick'){
   el(id)[ev]=async e=>{
     if(ev==='onsubmit')e.preventDefault()
@@ -20,11 +40,13 @@ async function api(action,body={}){
   const res=await fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({event:auth.event,secret:auth.secret,action,...body})})
   if(!res.ok)throw new Error((await res.json().catch(()=>({}))).error||'Could not reach event storage.')
-  return action==='photo'?res.blob():res.json()
+  return ['photo','reference'].includes(action)?res.blob():res.json()
 }
 function displayLink(data,message){
   el('url').value=link(data)
   el('kind').textContent=message
+  QRCode.toCanvas(el('qr'),el('url').value,{width:240,margin:4})
+  el('saveQR').onclick=()=>saveFile(el('qr').toDataURL(),'FindMe-invite.png')
   el('copy').textContent='Copy link'
   reveal('links')
   el('links').scrollIntoView({block:'nearest'})
@@ -35,28 +57,36 @@ el('copy').onclick=async()=>{
 }
 function update(){
   el('share').disabled=!selected.size
-  el('share').textContent='Share selection ('+selected.size+') ↗'
+  el('remove').disabled=!selected.size
+  el('share').textContent=(request?'Approve for '+request.label:'Share selection')+' ('+selected.size+') ↗'
   for(const [id,{tile}] of images)tile.setAttribute('aria-pressed',String(selected.has(id)))
 }
 async function view(){
   const event=await api('view')
   const host=event.role==='host'
   el('title').textContent=event.name
-  el('description').textContent={host:'Your private host page',upload:'Send photos to the host. This link only accepts uploads.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
+  el('description').textContent={
+    invite:'Request your photos from the host.',
+    guest:event.photos.length?'Your host has shared these photos.':event.until?'Your selection is no longer available.':'Waiting for the host to review your request.',
+    host:'Your private host page',upload:'Send photos to the host. This link only accepts uploads.',gallery:'Your private selection. Tap a photo to save it.'}[event.role]
+  if(event.role==='invite'){reveal('request');return}
+  if(event.role==='guest')reveal('guest')
   if(host){
+    renderRequests(event.requests)
     reveal('host','danger','review')
     el('invite').onclick=()=>displayLink({event:auth.event,secret:event.contributor},'Anyone with this link can contribute photos.')
   }
-  if(event.role!=='gallery')reveal('add')
+  if(host||event.role==='upload')reveal('add')
   if(event.role==='upload')return
   reveal('panel')
-  el('expiry').textContent='Access ends '+new Date(event.expires).toLocaleString()+'.'
+  el('expiry').textContent='Access ends '+new Date(event.until||event.expires).toLocaleString()+'.'
   el('heading').textContent=host?'Review photos':'Your photos'
-  el('count').textContent=event.photos.length+' photos'
+  el('count').textContent=event.photos.length+(event.photos.length===1?' photo':' photos')
   el('grid').replaceChildren()
   for(const image of images.values())URL.revokeObjectURL(image.url)
   images.clear()
-  selected.clear()
+  resetSelection()
+  el('download').hidden=host||!event.photos.length
   if(!event.photos.length)el('grid').textContent='No photos yet.'
   for(const id of event.photos){
     const tile=document.createElement(host?'button':'a')
@@ -76,11 +106,11 @@ async function view(){
     el('grid').append(tile)
   }
   if(host)update()
+  if(event.role==='guest')el('panel').hidden=!event.photos.length
 }
 action('create',async e=>{
   const result=await api('create',Object.fromEntries(new FormData(e.target)))
-  location.replace(link(result))
-  location.reload()
+  enter(result)
 },'onsubmit')
 el('files').onchange=()=>el('filename').textContent=el('files').files.length+' selected'
 async function convert(file){
@@ -114,34 +144,43 @@ action('add',async e=>{
 },'onsubmit')
 action('refresh',view)
 action('share',async()=>{
+  if(request){
+    if(!confirm('Have you verified '+request.label+' in person and checked every selected photo? This replaces any previous selection.'))return
+    await api('approve',{id:request.id,photos:[...selected],verified:true})
+    await view()
+    tell('Approved. The guest can now open their photos from their request page.')
+    return
+  }
   const result=await api('share',{photos:[...selected]})
   displayLink(result,'Anyone with this link can see the selected photos until '+new Date(result.expires).toLocaleTimeString()+'.')
 })
 action('query',async e=>{
-  if(!images.size)throw new Error('Add event photos first.')
   const file=e.target.files[0]
-  if(!file)return
   e.target.value=''
-  if(!confirm('Did the guest agree to use this selfie for matching?'))return
+  if(!file||!confirm('Did the guest agree to use this selfie for matching?'))return
+  const url=URL.createObjectURL(file)
+  try{await suggest(url)}finally{URL.revokeObjectURL(url)}
+},'onchange')
+async function suggest(url){
+  if(!images.size)throw new Error('Add event photos first.')
   selected.clear()
   update()
-  const url=URL.createObjectURL(file)
-  try{
-    tell('Checking the selfie…')
-    await ready()
-    const q=await faces(url)
-    if(q.length!==1)throw new Error('Choose a selfie with one clear face.')
-    let i=0
-    for(const [id,img] of images){
-      tell('Checking '+(++i)+' of '+images.size+'…')
-      if(matches(q[0],await faces(img.url)))selected.add(id)
-    }
-    update()
-    tell(selected.size+' suggested. Check every selection before sharing.')
-  }finally{URL.revokeObjectURL(url)}
-},'onchange')
+  tell('Checking the selfie…')
+  await ready()
+  const q=await faces(url)
+  if(q.length!==1)throw new Error('Choose a selfie with one clear face or select photos manually.')
+  let i=0
+  const picks=[]
+  for(const [id,img] of images){
+    tell('Checking '+(++i)+' of '+images.size+'…')
+    if(matches(q[0],await faces(img.url)))picks.push(id)
+  }
+  picks.forEach(id=>selected.add(id))
+  update()
+  tell(selected.size+' suggested. Check every selection before sharing.')
+}
 action('revoke',async()=>{
-  if(!confirm('Disable all gallery and contribution links?'))return
+  if(!confirm('Cancel all requests, remove their selfies and disable guest, gallery and upload links?'))return
   await api('revoke')
   await view()
   tell('Previous links revoked.')
@@ -151,5 +190,97 @@ action('delete',async()=>{
   await api('delete')
   location.replace('/')
 })
-if(auth.event&&auth.secret)view().catch(e=>tell(e.message))
+function enter(data){
+  history.replaceState(null,'',link(data))
+  location.reload()
+}
+function renderRequests(items){
+  const list=el('requests')
+  const heading=document.createElement('h2')
+  heading.textContent='Guest requests ('+items.length+')'
+  list.replaceChildren(heading)
+  for(const entry of items){
+    const b=document.createElement('button'),detail=document.createElement('small')
+    b.textContent=entry.label
+    detail.textContent=entry.shared?'Shared':entry.selfie?'Selfie':'Manual'
+    b.append(detail)
+    list.append(b)
+    b.onclick=async()=>{
+      if(busy)return
+      busy=true
+      resetSelection()
+      tell('')
+      try{
+        if(entry.selfie)reference=URL.createObjectURL(await api('reference',{id:entry.id}))
+        request=entry
+        b.setAttribute('aria-pressed','true')
+        el('reference').hidden=el('suggest').hidden=!reference
+        if(reference)el('reference').src=reference
+        el('person').textContent='Review for '+entry.label
+        reveal('guestPreview')
+        update()
+        el('panel').scrollIntoView({behavior:'smooth',block:'nearest'})
+      }catch(e){tell(e.message)}
+      finally{busy=false}
+    }
+  }
+}
+action('guestLink',async()=>displayLink(await api('invite'),'Guests can request photos here. Only share this QR with attendees.'))
+action('suggest',()=>suggest(reference))
+action('dismiss',async()=>{
+  if(!confirm('Remove this request, its selfie and access to the selection?'))return
+  await api('dismiss',{id:request.id})
+  await view()
+})
+action('remove',async()=>{
+  if(!confirm('Permanently remove the selected photos from the event and every shared gallery?'))return
+  await api('remove',{photos:[...selected]})
+  await view()
+})
+action('clear',resetSelection)
+el('face').onchange=()=>{
+  const chosen=el('face').files.length>0
+  el('agree').hidden=el('clearFace').hidden=!chosen
+  el('permission').required=chosen
+  el('permission').checked=false
+  el('faceName').textContent=chosen?'Change your selfie':'Add an optional selfie'
+}
+el('clearFace').onclick=()=>{el('face').value='';el('face').onchange()}
+action('request',async()=>{
+  const file=el('face').files[0]
+  let jpeg
+  if(file){
+    tell('Checking your selfie locally…')
+    const url=URL.createObjectURL(file)
+    try{
+      await ready()
+      if((await faces(url)).length!==1)throw new Error('Use a photo with one clear face or remove the selfie.')
+      jpeg=await convert(file)
+    }finally{URL.revokeObjectURL(url)}
+  }
+  enter(await api('request',{label:el('label').value,jpeg,consent:el('permission').checked}))
+},'onsubmit')
+action('check',()=>location.reload())
+action('withdraw',async()=>{
+  if(!confirm('Delete your request and revoke your photo access?'))return
+  await api('withdraw')
+  location.replace('/')
+})
+action('download',async()=>{
+  tell('Preparing your photos…')
+  const entries={}
+  let i=0
+  for(const {url} of images.values()){
+    const file=await fetch(url)
+    entries['FindMe-'+(++i)+'.jpg']=new Uint8Array(await file.arrayBuffer())
+  }
+  const zip=URL.createObjectURL(new Blob([zipSync(entries,{level:0})],{type:'application/zip'}))
+  saveFile(zip,'FindMe.zip')
+  setTimeout(()=>URL.revokeObjectURL(zip),30000)
+  tell('Download started.')
+})
+if(auth.event&&auth.secret){
+  busy=true
+  view().catch(e=>tell(e.message)).finally(()=>{busy=false})
+}
 else reveal('create')

@@ -17,11 +17,23 @@
   },
   "homepage": "https://github.com/Borbezzz/FindMe#readme",
   "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/newsreader": "5.3.1",
     "@vercel/blob": "2.9.0",
-    "@vladmandic/face-api": "1.7.15"
+    "@vladmandic/face-api": "1.7.15",
+    "fflate": "0.8.4",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "private": true,
   "overrides": {
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
   }
 }

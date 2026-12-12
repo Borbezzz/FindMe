@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"es2022","jsx":"react-jsx","moduleResolution":"bundler","module":"esnext","strict":true,"skipLibCheck":true,"paths":{"@/*":["./*"]}},"include":["components/**/*.tsx","lib/utils.ts"]}

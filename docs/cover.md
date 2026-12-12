@@ -1,0 +1,7 @@
+# FindMe cover
+
+Generated using the built-in OpenAI image tool. Source asset [loch.png](../web/loch.png). Aceternity's [Chromatic Image](https://ui.aceternity.com/components/chromatic-image) renders the cover on supported browsers. It stays separate from the photo matcher.
+
+## Generation prompt
+
+One extraordinary widescreen 2:1 panoramic landscape photograph for an independent photography magazine, full bleed. A memory rushing past a car window in the Scottish highlands. Electric ultramarine blue hour, mist between layers of rugged dark cobalt mountains on the far shore of a silver-blue loch. The foreground is a wild heath with very pronounced streaks of vivid rust-orange and red-orange wildflowers rushing horizontally across the bottom quarter at speed, long dragged shutter effect. A single windswept dark tree in motion blur sweeps past the camera on the far RIGHT third, a moment caught and lost, imperfect, melancholy, tactile, energetic. A faint thin ribbon of pale peach light on the distant horizon, mostly blue sky above; LEFT HALF uncluttered dark blue with layers of shadow mountains, space for white type to be added separately. Distant peaks clear but hazy, strong lateral motion blur in the foreground. Authentic rough analog film grain, stony organic textures, bold colour contrast almost abstract, iconic poetic photographic art direction. This is the photo alone. No people, no cars or roads, no text, no typography, no graphics, no logos, no frames, no watermarks, no UI.
