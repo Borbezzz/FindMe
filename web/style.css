@@ -31,7 +31,7 @@ h1 em{font-style:normal}
 p:not(.lead,[role=status],dialog p){font-size:15px;line-height:1.48;color:var(--soft);text-wrap:pretty}
 #status{margin:18px 0 0}
 .inputs{display:grid;gap:12px}
-.pick,.secondary,#panel,#guestPreview{background:#10284866;border:1px solid var(--line);backdrop-filter:blur(22px) saturate(1.15)}
+.pick,.secondary,#panel{background:#10284866;border:1px solid var(--line);backdrop-filter:blur(22px) saturate(1.15)}
 .pick,.secondary{transition:border-color .2s,background-color .2s}
 .pick{
   position:relative;padding:17px 20px;gap:15px;border-radius:16px;cursor:pointer;min-height:65px;
@@ -83,14 +83,7 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 #links .close{position:absolute;top:8px;right:12px;font-size:26px;width:35px;height:35px}
 #qr{max-width:100%;display:block;margin:14px auto;border-radius:10px}
 #url{font-size:14px}
-#requests h2,#add h2,#report h3{font-size:29px;font-weight:400}
-#requests button{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;padding:14px 0;overflow-wrap:anywhere;text-align:left}
-#requests button[aria-pressed=true],#requests button:hover{color:var(--glow)}
-#requests small{white-space:nowrap}
-#guestPreview{border-radius:14px;padding:16px;margin:14px 0}
-#guestPreview p{margin:0;overflow-wrap:anywhere}
-#guestPreview button{margin:8px 10px 0 0}
-#guestPreview #matchNote{color:var(--glow);margin-top:6px}
+#add h2,#report h3{font-size:29px;font-weight:400}
 #finder{max-height:90svh;overflow-y:auto;overscroll-behavior:contain}
 #finder h2{padding-right:20px;font-size:clamp(30px,4vw,39px)}
 #finder::backdrop{background:#020f2899;backdrop-filter:blur(6px)}
@@ -125,16 +118,16 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
 #report h3{font-family:Newsreader,Georgia,serif;letter-spacing:-.045em;margin:24px 0 8px}
 #report{padding-bottom:12px;border-bottom:1px solid var(--line)}
 #report p{margin:6px 0}
-#review .secondary{margin-top:14px}
+#selectionTools .secondary{margin-top:14px}
 #share{margin-top:14px;overflow-wrap:anywhere}
 .grid button:only-child{grid-column:1/-1;aspect-ratio:1.55}
 .grid button:only-child img,.event .grid button img{object-fit:contain}
 .event .grid [aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--glow)}
 .event .grid [aria-pressed=true] img{padding:4px}
 .event .grid [aria-pressed=true]::after{content:"✓";color:var(--ink);background:var(--glow);position:absolute;top:9px;right:9px;padding:4px 8px;border-radius:50%}
-.event #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(auto-fit,minmax(min(190px,43%),1fr));max-height:none}
-.event #panel:has(#review[hidden]) .grid>a{aspect-ratio:auto;max-height:62vh}
-.event #panel:has(#review[hidden]) img{object-fit:contain}
+.event #panel:has(#selectionTools[hidden]) .grid{grid-template-columns:repeat(auto-fit,minmax(min(190px,43%),1fr));max-height:none}
+.event #panel:has(#selectionTools[hidden]) .grid>a{aspect-ratio:auto;max-height:62vh}
+.event #panel:has(#selectionTools[hidden]) img{object-fit:contain}
 @media(max-width:950px){
   body::after,body:has(#panel:not([hidden]))::after{background:linear-gradient(106deg,#041634dc,#06173377),linear-gradient(transparent 24%,#04183163)}
   body::before{background-position:69% center}
@@ -157,7 +150,7 @@ strong{margin-left:auto;font-size:24px;font-weight:350}
   .icon{width:24px}
   .cta{font-size:16px}
   #panel{padding:16px}
-  .event #panel:has(#review[hidden]) .grid{grid-template-columns:1fr}
+  .event #panel:has(#selectionTools[hidden]) .grid{grid-template-columns:1fr}
   .secondary{padding:11px 13px}
   .bottom{font-size:13px}
 }
@@ -224,10 +217,7 @@ html:has(.event){scrollbar-gutter:stable}
 #workspace{margin-top:18px}
 #queue{margin:8px 0}
 #queue h2{font-size:29px}
-#requests,#add{border:0;margin:0;padding:0}
-#requests button{align-items:baseline;text-align:left}
-#requests button small{margin:0}
-#requests:empty::after{display:block;content:"No requests yet.";font-size:15px;color:var(--soft);padding-top:14px}
+#add{border:0;margin:0;padding:0}
 #workspace summary{cursor:pointer;font-size:17px;font-weight:550}
 #workspace details[open] summary{margin-bottom:16px}
 #settings p a{text-decoration:underline;text-underline-offset:4px}
@@ -236,11 +226,10 @@ html:has(.event){scrollbar-gutter:stable}
 #panel.hostPanel .grid{grid-template-columns:repeat(auto-fill,minmax(min(134px,44%),1fr));max-height:min(56vh,665px)}
 #panel.hostPanel .grid:empty{display:block}
 #panel.hostPanel .grid button img{object-fit:contain}
-#review.empty{display:none}
-#panel.hostPanel:has(#review[hidden]){display:none}
+#selectionTools.empty{display:none}
+#panel.hostPanel:has(#selectionTools[hidden]){display:none}
 #panel.hostPanel .grid button{width:100%}
 #panel.hostPanel .grid .suggestion{font-size:12px}
-#panel.hostPanel #guestPreview{margin-bottom:0}
 
 #eventCover{display:block;width:min(155px,43vw);height:auto;max-height:195px;object-fit:contain;object-position:left;border-radius:14px;margin-bottom:20px}
 #create .pick{margin-top:16px}
@@ -276,11 +265,11 @@ html:has(.event){scrollbar-gutter:stable}
 .browsing #panel .grid{margin-top:0}
 .browsing .grid img:not([src]):not(.unavailable){opacity:0}
 .browsing .grid button:has(img:not([src])){background:linear-gradient(125deg,#ffffff12,#ffffff06)}
-.browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(auto-fill,minmax(min(225px,44%),1fr));gap:12px;overflow:visible}
-.browsing #panel:has(#review[hidden]) .grid button{aspect-ratio:1.22;width:100%;border-radius:11px}
-.browsing #panel:has(#review[hidden]) .grid img{object-fit:cover}
-.browsing #panel:has(#review[hidden]) .grid button:only-child{grid-column:1;max-width:540px}
-.browsing #panel:has(#review[hidden]) .grid:empty{display:block}
+.browsing #panel:has(#selectionTools[hidden]) .grid{grid-template-columns:repeat(auto-fill,minmax(min(225px,44%),1fr));gap:12px;overflow:visible}
+.browsing #panel:has(#selectionTools[hidden]) .grid button{aspect-ratio:1.22;width:100%;border-radius:11px}
+.browsing #panel:has(#selectionTools[hidden]) .grid img{object-fit:cover}
+.browsing #panel:has(#selectionTools[hidden]) .grid button:only-child{grid-column:1;max-width:540px}
+.browsing #panel:has(#selectionTools[hidden]) .grid:empty{display:block}
 #lightbox{padding:12px 20px;max-width:95vw;width:fit-content;background:#04142ae8}
 #lightbox .row{flex-wrap:nowrap;min-width:180px}
 #lightbox button{width:44px;height:44px;font-size:26px}
@@ -300,7 +289,7 @@ body:has(dialog[open]){overflow:hidden}
   .browsing #findActions{justify-self:start;margin-top:20px}
   .browsing .textSteps{gap:20px;font-size:15px}
   .messageActions small{font-size:13px}
-  .browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .browsing #panel:has(#selectionTools[hidden]) .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:620px){
   .organising #title,.browsing #title{font-size:clamp(39px,10.5vw,55px);margin:14px 0 6px}
@@ -319,7 +308,7 @@ body:has(dialog[open]){overflow:hidden}
   .browsing #findActions button{flex:auto;justify-content:center}
   .textSteps li{gap:10px}
   .textSteps{font-size:15px}
-  .browsing #panel:has(#review[hidden]) .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .browsing #panel:has(#selectionTools[hidden]) .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
   .hostActions{gap:8px}
   .hostActions button{min-height:48px;font-size:14px}
   #lineNote,#guestQR{font-size:13px}

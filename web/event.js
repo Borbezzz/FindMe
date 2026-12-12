@@ -15,7 +15,7 @@ const auth=Object.fromEntries(new URLSearchParams(location.hash.slice(1)))
 const selected=new Set(),images=new Map()
 const link=({event,secret})=>location.origin+'/event.html#'+new URLSearchParams({event,secret})
 const library=album(auth,api),previews=photoLoader(api)
-let busy=false,request=null,hostPublicKey,hostTimer,version,edit=0
+let busy=false,hostPublicKey,hostTimer,version,edit=0
 let coverUrl
 const showSharing=setupSharing({auth,api,link,displayLink})
 // The event cover tracks the title even when it wraps or the web font loads late.
@@ -68,13 +68,9 @@ window.addEventListener('hashchange',()=>location.reload())
 window.addEventListener('pagehide',()=>{clearInterval(hostTimer);library.clear();previews.clear()})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 function resetSelection(){
-  request=null
   selected.clear()
-  el('matchNote').textContent=''
   resetRanking()
-  el('guestPreview').hidden=true
   hideLink()
-  for(const b of el('requests').querySelectorAll('button'))b.setAttribute('aria-pressed','false')
   update()
 }
 function saveFile(href,name){
@@ -113,16 +109,11 @@ el('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(el('url').value);el('copy').textContent='Copied'}
   catch{el('url').select();tell('Copy the selected address.')}
 }
-function renewing(){
-  const photos=request?.renewalPhotos
-  return !!photos&&photos.length===selected.size&&photos.every(id=>selected.has(id))
-}
 function update(){
-  el('review').classList.toggle('empty',!selected.size&&!request)
+  el('selectionTools').classList.toggle('empty',!selected.size)
   el('share').disabled=!selected.size
   el('remove').disabled=!selected.size
-  const label=renewing()?'Renew gallery for '+request.label:request?'Approve for '+request.label:'Share selection'
-  el('share').textContent=label+' ('+selected.size+')'
+  el('share').textContent='Share selection ('+selected.size+')'
   for(const [id,{tile}] of images)tile.setAttribute('aria-pressed',String(selected.has(id)))
 }
 el('findPhotos').onclick=()=>el('finder').showModal()
@@ -224,13 +215,12 @@ async function view(snapshot){
   }
   if(host){
     showSharing(event)
-    el('requests').replaceChildren()
-    reveal('host','workspace','danger','review')
+    reveal('host','workspace','danger','selectionTools')
     if(event.testOnly){
       el('description').textContent='Private phone test. Keep this page open for automatic delivery to the registered phone.'
       el('uploadTools').hidden=true
     }
-    el('review').hidden=!event.photos.length
+    el('selectionTools').hidden=!event.photos.length
     el('panel').classList.add('hostPanel')
     el('uploadTools').open=!event.photos.length
     reveal('add')
@@ -376,20 +366,6 @@ action('group',async()=>{
   }
 })
 action('share',async()=>{
-  if(request){
-    const renew=renewing()
-    const effect=renew?'Renew the expired gallery for up to one hour? You’ll get a new link to share privately. No alert will be sent.':'This replaces any previous selection.'
-    if(!confirm('Have you verified '+request.label+' in person and checked every selected photo? '+(request.direct?'Linq sends up to three photos at a time. Guests can request the rest in chat. Delivered copies can be saved. ':'')+effect))return
-    const result=await api('approve',{id:request.id,photos:[...selected],verified:true,renew})
-    await view()
-    if(result.renewal){
-      displayLink(result.renewal,'Share only with the verified guest. This link expires at '+new Date(result.renewal.expires).toLocaleTimeString()+'.')
-      tell('Gallery renewed. No alert was sent.')
-      return
-    }
-    tell('Approved. The guest can now open their photos from their request page.')
-    return
-  }
   const result=await api('share',{photos:[...selected]})
   displayLink(result,'Anyone with this link can see the selected photos until '+new Date(result.expires).toLocaleTimeString()+'.')
 })
@@ -429,9 +405,7 @@ function showMatches(hits){
     el('grid').prepend(tile)
   }
   el('grid').scrollTop=0
-  const note=hits.length?hits.length+' suggested. Select the correct photos.':'No close matches. Check the album manually.'
-  if(request)el('matchNote').textContent=note
-  else tell(note)
+  tell(hits.length?hits.length+' possible matches.':'No close matches.')
 }
 function fingerprint(data){return JSON.stringify([data.photos,data.indexed,data.requests])}
 async function refreshRequests(data){
@@ -440,25 +414,9 @@ async function refreshRequests(data){
     const searching=data.requests.some(item=>item.search)
     progress.textContent=searching?'Matching selfies…':''
     await library.load(data,showIndexProgress,{readSaved:searching})
-    await library.scan(data.requests)
-    let retry=false
-    for(const item of data.requests)if(item.albumSearch&&item.search){
-      const hits=library.hits(item.id)
-      // A failed read or decryption must never look like a completed search with zero hits.
-      if(!hits){retry=true;continue}
-      try{await api('albumResult',{id:item.id,scanned:data.photos,photos:hits})}
-      catch{retry=true}
-    }
-    if(data.testOnly){
-      for(const item of data.requests)if(!item.albumSearch&&item.auto&&item.search){
-        const ids=library.hits(item.id)
-        if(ids?.length===1){
-          await api('approve',{id:item.id,photos:ids,automatic:true})
-          return view()
-        }
-      }
-    }
-    progress.textContent=retry?'Retrying a search…':data.photos.length?data.photos.length+' indexed · Listening for selfies':''
+    const retry=data.photos.length>0&&!await library.finishSearches(data)
+    progress.textContent=retry?'Retrying a search…':data.photos.length?data.photos.length+' indexed · Listening for selfies':
+      searching?'Matching starts when you add photos.':''
     version=retry?null:fingerprint(data)
   }catch{
     version=null
@@ -466,11 +424,6 @@ async function refreshRequests(data){
   }finally{
     el('indexProgress').hidden=true
   }
-  if(request){
-    const current=data.requests.find(r=>r.id===request.id)
-    if(!current||current.search!==request.search||current.shared!==request.shared)resetSelection()
-  }
-  renderRequests(data.requests.filter(item=>!item.albumSearch))
 }
 function watchHost(){
   clearInterval(hostTimer)
@@ -507,62 +460,6 @@ function enter(data){
   history.replaceState(null,'',link(data))
   location.reload()
 }
-function renderRequests(items){
-  el('pastRequests').hidden=!items.length
-  const list=el('requests')
-  list.replaceChildren()
-  for(const entry of items){
-    const b=document.createElement('button'),detail=document.createElement('small')
-    b.textContent=entry.label
-    b.setAttribute('aria-pressed',String(request?.id===entry.id))
-    const hits=library.hits(entry.id)
-    detail.textContent=entry.shared?'Shared':entry.renewalPhotos?'Gallery expired':entry.search?(hits?hits.length+' suggested':'Review'):entry.expired?'Search expired':'Manual'
-    b.append(detail)
-    list.append(b)
-    b.onclick=async()=>{
-      if(busy)return tell('Finish loading photos first.')
-      busy=true
-      resetSelection()
-      tell('')
-      try{
-        request=entry
-        b.setAttribute('aria-pressed','true')
-        el('suggest').hidden=!entry.search
-        el('matchNote').textContent=entry.expired?'Matching expired. Choose photos manually.':''
-        if(entry.renewalPhotos){
-          for(const id of entry.renewalPhotos)selected.add(id)
-          el('matchNote').textContent='Gallery expired. Review the previous selection before renewing, or choose different photos.'
-        }
-        tell('')
-        el('person').textContent='Review for '+entry.label
-        reveal('guestPreview')
-        if(entry.search&&hits)showMatches(hits)
-        update()
-        el('panel').scrollIntoView({behavior:'smooth',block:'nearest'})
-      }catch(e){tell(e.message)}
-      finally{busy=false}
-    }
-  }
-}
-
-action('suggest',async()=>{
-  try{
-    const data=await api('view')
-    if(data.photos.join()!==Array.from(images.keys()).join())return view(data)
-    await refreshRequests(data)
-    const hits=request&&library.hits(request.id)
-    if(!hits)throw new Error('Search has expired or is unavailable.')
-    showMatches(hits)
-  }catch(err){
-    el('matchNote').textContent='Search unavailable. Refresh or choose photos manually.'
-    throw err
-  }
-})
-action('dismiss',async()=>{
-  if(!confirm('Remove this request, its face measurements and access to the selection?'))return
-  await api('dismiss',{id:request.id})
-  await view()
-})
 action('remove',async()=>{
   if(!confirm('Permanently remove the selected photos from the event and every shared gallery?'))return
   await api('remove',{photos:[...selected]})

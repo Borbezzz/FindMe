@@ -85,7 +85,22 @@ export function album(auth,api){
       }catch{/* A withdrawn or expired request must never reuse an earlier result. */}
     }
   }
-  return {add,load,scan,match,hits:id=>results.get(id)?.hits,
+  async function finishSearches({photos,requests}){
+    const pending=requests.filter(item=>item.albumSearch&&item.search)
+    if(pending.length&&(!photos.length||photos.some(id=>!faces.has(id))))return false
+    await scan(pending)
+    let retry=false
+    for(const {id} of pending){
+      // An empty list is a successful search. A failed read must never send a
+      // false no-match message or prevent the next guest from getting photos.
+      const hits=results.get(id)?.hits
+      if(!hits){retry=true;continue}
+      try{await api('albumResult',{id,scanned:photos,photos:hits})}
+      catch{retry=true}
+    }
+    return !retry
+  }
+  return {add,load,scan,match,finishSearches,hits:id=>results.get(id)?.hits,
     clear(){prune(new Set());results.clear()}}
 }
 

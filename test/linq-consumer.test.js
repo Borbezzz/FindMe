@@ -369,7 +369,7 @@ async function integration() {
     const {photos, requests} = await view()
     return {...host, action: 'approve', id: requests[0].id, photos, verified: true}
   }
-  const galleries = () => [...f.sent.values()].filter(text => text.startsWith('The host approved'))
+  const galleries = () => [...f.sent.values()].filter(text => text.startsWith('FindMe found'))
   const join = 'JOIN ' + inviteUrl
   const withSearch = async () => {
     assert.equal(await send(join), 'sent')
@@ -650,7 +650,7 @@ test('a delayed acknowledgement cannot clear a newer pending release', async () 
   f.restart()
   await f.drain(1)
   assert.equal(f.galleries().length, 1)
-  assert.match(f.galleries()[0], /approved 2 photos/)
+  assert.match(f.galleries()[0], /FindMe found 2 photos/)
   assert.ok(!(await f.info()).requests[0].release.notificationPending)
 })
 
@@ -871,7 +871,7 @@ async function directFixture({privateTest=false,album=false,image,downloadError=
   const photo=()=>{f.tick();return f.message('',{parts:[{type:'media',id:attachment}]})}
   await send('JOIN '+invite.event+'.'+invite.secret)
   const call=(action,fields={})=>service({...host,action,...fields})
-  return {...f,send,call,photo,consumer,calls,direct,bridge,host,query,jpeg,join:'JOIN '+invite.event+'.'+invite.secret}
+  return {...f,send,call,photo,consumer,calls,direct,bridge,host,eventStore:store,query,jpeg,join:'JOIN '+invite.event+'.'+invite.secret}
 }
 
 test('one consented attachment becomes an encrypted request and only the approved shot reaches chat',async()=>{
@@ -949,6 +949,32 @@ async function matchChat(f,matching){
   return result
 }
 
+test('an earlier chat selfie resumes once the album is indexed, with no manual step or duplicate send',async()=>{
+  const f=await directFixture({album:true})
+  await f.send('I AGREE Test Guest')
+  await f.consumer.processMessage(f.photo())
+  const path=f.host.event+'/info', entry=await f.eventStore.read(path)
+  const info=JSON.parse(entry.data)
+  delete info.requests[0].albumSearch
+  await f.eventStore.write(path,JSON.stringify(info),entry.tag)
+  const {album}=await import('../web/album.js')
+  const {sealIndex}=await import('../web/photo-index.js')
+  const library=album(f.host,f.call)
+  const data=await f.call('view'),[id]=data.photos
+  assert.equal(data.requests[0].albumSearch,true)
+  assert.equal(await library.finishSearches(data),false)
+  assert.equal(f.direct.length,0)
+  await f.call('index',{id,index:await sealIndex(f.host,id,[f.query])})
+  const indexed=await f.call('view')
+  await library.load(indexed,()=>{})
+  assert.equal(await library.finishSearches(indexed),true)
+  assert.equal(f.direct.length,1)
+  assert.match([...f.sent.values()].at(-1),/^FindMe matched 1 photo/)
+  assert.equal(await library.finishSearches(await f.call('view')),true)
+  assert.equal(f.direct.length,1)
+  library.clear()
+})
+
 test('a chat search automatically returns matching photos in batches without a link',async()=>{
   const f=await directFixture({album:true})
   assert.match([...f.sent.values()][0],/matching photos here automatically/)
@@ -956,7 +982,8 @@ test('a chat search automatically returns matching photos in batches without a l
   await f.send('I AGREE Jo Smith')
   await f.consumer.processMessage(f.photo())
   const receipt=[...f.sent.values()].at(-1)
-  assert.match(receipt, /^Selfie received.*\n\nAllow about 1 minute.*organiser/)
+  assert.match(receipt, /^Selfie received/)
+  assert.doesNotMatch(receipt,/approv|host checks|review|minute/i)
   assert.match(receipt, /\n\n.*send your photos here automatically.*no matches/)
   assert.doesNotMatch(receipt, /https?:/)
   await f.send('HELP')
