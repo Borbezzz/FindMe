@@ -88,7 +88,7 @@ async function view(){
     if(!event.photos.length&&!event.until)watchRequest()
   }
   if(host){
-    renderRequests(event.requests)
+    el('requests').replaceChildren()
     reveal('host','danger','review')
     el('invite').onclick=()=>displayLink({event:auth.event,secret:event.contributor},'Anyone with this link can contribute photos.')
   }
@@ -116,6 +116,7 @@ async function view(){
     img.alt='Photo '+(images.size+1)
     img.src=url
     tile.append(img)
+    if(host)tile.disabled=true
     if(host)tile.onclick=()=>{
       if(busy)return
       selected.has(id)?selected.delete(id):selected.add(id)
@@ -127,7 +128,11 @@ async function view(){
     el('grid').append(tile)
   }
   tell('')
-  if(host)update()
+  if(host){
+    for(const {tile} of images.values())tile.disabled=false
+    renderRequests(event.requests)
+    update()
+  }
   el('download').hidden=host||!event.photos.length
   if(event.role==='guest')el('panel').hidden=!event.photos.length
 }
