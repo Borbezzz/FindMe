@@ -17,7 +17,11 @@
   },
   "homepage": "https://github.com/Borbezzz/FindMe#readme",
   "dependencies": {
+    "@vercel/blob": "2.9.0",
     "@vladmandic/face-api": "1.7.15"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "zod": "4.6.7"
+  }
 }

@@ -6,3 +6,5 @@ AGENTS.md
 node_modules/
 dist/
 test-results/
+
+/local-media/

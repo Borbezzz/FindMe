@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Private event · FindMe</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css">
+<script type="module" src="/event.js"></script>
+</head>
+<body class="event">
+<header><a class="brand" href="/"><img alt="" src="/mark.svg">FindMe</a><a href="/">On-device finder ↗</a></header>
+<main>
+<section class="intro">
+<div class="label"><i></i> Private event</div>
+<h1 id="title">Host <em>an event.</em></h1>
+<p class="lead" id="description">Collect pictures from your guests. Review each photo before sharing a private selection.</p>
+<form id="create" hidden>
+<label>Event name<input name="name" placeholder="Studio night" required maxlength="64"></label>
+<label>Host code<input type="password" name="code" autocomplete="off" required></label>
+<p>For small, invitation-only events with consenting adults. Access ends after 24 hours.</p>
+<button class="cta">Create event <span>↗</span></button>
+</form>
+<div id="host" hidden>
+<p>Keep this page’s address private. Save it to manage your event later.</p>
+<button class="secondary" id="invite">Get upload link</button>
+<button class="secondary" id="refresh">Refresh photos</button>
+</div>
+<form id="add" hidden>
+<h2>Contribute photos</h2>
+<label class="consent"><input type="checkbox" required>All pictured adults agree to private cloud storage, host review, face matching and sharing with selected guests.</label>
+<label class="pick"><input type="file" accept="image/jpeg,image/png,image/webp" multiple required id="files"><span><b id="filename">Select photos</b><small>JPG, PNG or WebP · 30 per event</small></span><strong>+</strong></label>
+<p>Photos are resized on this device, then stored privately on Vercel. Ask the host to remove them.</p>
+<button class="cta">Upload photos <span>↑</span></button>
+</form>
+<p role="status" id="status"></p>
+<section id="links" hidden><label id="kind" for="url"></label><input id="url" readonly><button class="secondary" id="copy">Copy link</button></section>
+<div id="danger" hidden><button id="revoke">Revoke shared links</button> · <button id="delete">Delete event</button></div>
+</section>
+<section id="panel" hidden>
+<div class="row"><h2 id="heading">Review photos</h2><span id="count"></span></div>
+<div id="grid" class="grid"></div>
+<section id="review" hidden>
+<p>Choose only photos this guest may see. Optional selfie matching suggests a selection on this device.</p>
+<label class="pick"><input id="query" type="file" accept="image/jpeg,image/png,image/webp"><span><b>Suggest matches from a selfie</b><small>Use with the guest’s permission</small></span><strong>+</strong></label>
+<button id="share" class="cta" disabled>Share selection</button>
+</section>
+<p id="expiry"></p>
+</section>
+</main>
+</body></html>
