@@ -1,9 +1,12 @@
+import { inject } from '@vercel/analytics';
 import {convert} from './photo.js'
 import QRCode from 'qrcode'
 import {zipSync} from 'fflate'
 import {eventFaces,referenceFace,ready} from './match.js'
 import {model,rank} from './descriptor.js'
 import {createHostKeys,openSearch,seal} from './private-search.js'
+
+inject();
 const el=id=>document.getElementById(id)
 const tell=s=>el('status').textContent=s
 const reveal=(...ids)=>ids.forEach(id=>el(id).hidden=false)
